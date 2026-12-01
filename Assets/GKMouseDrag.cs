@@ -63,9 +63,9 @@ public class GKMouseBoneDrag : MonoBehaviour
     public bool invertWholeBodyRotation = false;
 
     [Header("移動矢印")]
-    public float moveArrowLength = 0.65f;
-    public float moveArrowWidth = 0.025f;
-    public float moveArrowClickDistance = 24f;
+    public float moveArrowLength = 0.24f;
+    public float moveArrowWidth = 0.015f;
+    public float moveArrowClickDistance = 14f;
 
     private class MoveArrow
     {
@@ -518,9 +518,16 @@ public class GKMouseBoneDrag : MonoBehaviour
             return;
         }
 
+        // 矢印の中心をhipより少し上のおなか付近に置く
+        // カメラ側への飛び出しも小さくして、関節リングとの重なりを減らす
         Vector3 anchor =
-    playerRoot.position
-    - targetCamera.transform.forward * 0.5f;
+            playerRoot != null
+            ? playerRoot.position
+                + targetCamera.transform.up * 0.18f
+                - targetCamera.transform.forward * 0.25f
+            : moveGizmoHandle.transform.position
+                + targetCamera.transform.up * 0.18f
+                - targetCamera.transform.forward * 0.25f;
 
         foreach (MoveArrow arrow in moveArrows)
         {
