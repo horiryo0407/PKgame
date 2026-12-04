@@ -212,9 +212,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GKPositionTimer
   limitTime: 15
-  timerText: {fileID: 933580747}
-  timerGauge: {fileID: 443867182}
+  timerTexts: []
+  timerGauges: []
+  gkMouseBoneDrag: {fileID: 0}
   poseSave: {fileID: 1876020111}
+  kickerPoseSave: {fileID: 0}
+  timerCanvases: []
+  waitingObjects: []
 --- !u!4 &204801625
 Transform:
   m_ObjectHideFlags: 0
@@ -368,6 +372,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TurnSkinManager
   shooterSkin: {fileID: 0}
   keeperSkin: {fileID: 1876020115}
+  kkKeeperSkin: {fileID: 0}
 --- !u!1 &281654557
 GameObject:
   m_ObjectHideFlags: 0
@@ -2039,7 +2044,6 @@ MonoBehaviour:
   lShin: {fileID: 1064539491}
   rThighBend: {fileID: 1668017443}
   rShin: {fileID: 2043948256}
-  loadPoseOnStart: 0
 --- !u!114 &1876020115
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2186,15 +2190,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: eed95865760703240b7526acd27f1db2, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.179
+      value: -0.177
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: eed95865760703240b7526acd27f1db2, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.13
+      value: 0.169
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: eed95865760703240b7526acd27f1db2, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -5.922
+      value: -5.914
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: eed95865760703240b7526acd27f1db2, type: 3}
       propertyPath: m_LocalRotation.w
