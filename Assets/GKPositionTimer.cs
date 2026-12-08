@@ -1,3 +1,4 @@
+
 using UnityEngine;
 using TMPro;
 using UnityEngine.UI;
@@ -26,26 +27,59 @@ public class GKPositionTimer : MonoBehaviour
     [Header("キーパー準備中の表示")]
     public GameObject[] waitingObjects;
 
+    private float remainingTime;
+    private bool isFinished = true;
+
+    // エイム消しカードの予約
+    private bool aimHidePending = false;
+
     void HideTimer()
     {
         foreach (var c in timerCanvases)
-            if (c != null) c.SetActive(false);
+        {
+            if (c != null)
+                c.SetActive(false);
+        }
 
         foreach (var w in waitingObjects)
-            if (w != null) w.SetActive(false);
+        {
+            if (w != null)
+                w.SetActive(false);
+        }
     }
 
     void ShowTimer()
     {
         foreach (var c in timerCanvases)
-            if (c != null) c.SetActive(true);
+        {
+            if (c != null)
+                c.SetActive(true);
+        }
 
         foreach (var w in waitingObjects)
-            if (w != null) w.SetActive(true);
+        {
+            if (w != null)
+                w.SetActive(true);
+        }
     }
-    private float remainingTime;
-    private bool isFinished = true;
 
+    // カード選択前からGK準備中を表示
+    public void ShowWaitingMessage()
+    {
+        foreach (var w in waitingObjects)
+        {
+            if (w != null)
+                w.SetActive(true);
+        }
+    }
+
+    // エイム消しカードの予約設定
+    public void SetAimHidePending(bool pending)
+    {
+        aimHidePending = pending;
+    }
+
+    // GKタイマー開始
     public void StartTimer()
     {
         remainingTime = limitTime;
@@ -84,6 +118,7 @@ public class GKPositionTimer : MonoBehaviour
 
         UpdateTimerText();
 
+        // GKの操作を有効化
         if (gkMouseBoneDrag != null)
         {
             gkMouseBoneDrag.SetEditing(true);
@@ -93,6 +128,7 @@ public class GKPositionTimer : MonoBehaviour
             Debug.LogError("DidaのGKMouseBoneDragが未設定です！");
         }
 
+        // キッカー操作は禁止
         BallShooter shooter =
             FindAnyObjectByType<BallShooter>();
 
@@ -116,11 +152,11 @@ public class GKPositionTimer : MonoBehaviour
             remainingTime = 0f;
             isFinished = true;
 
-
             HideTimer();
 
             UpdateTimerText();
 
+            // GKポーズを保存
             if (poseSave != null)
             {
                 poseSave.SavePose();
@@ -131,17 +167,25 @@ public class GKPositionTimer : MonoBehaviour
                 return;
             }
 
+            // GK操作を終了
             if (gkMouseBoneDrag != null)
             {
                 gkMouseBoneDrag.SetEditing(false);
             }
 
+            // キッカー操作を開始
             BallShooter shooter =
                 FindAnyObjectByType<BallShooter>();
 
             if (shooter != null)
             {
                 shooter.SetShooterControl(true);
+
+                // エイム消しカードが選択されていた場合
+                if (aimHidePending)
+                {
+                    shooter.SetAimRingVisible(false);
+                }
             }
 
             Debug.Log("GKのポーズ保存完了！キッカー操作開始！");
@@ -188,12 +232,23 @@ public class GKPositionTimer : MonoBehaviour
 
     void UpdateTimerText()
     {
-        string s = Mathf.CeilToInt(remainingTime).ToString();
-        foreach (var t in timerTexts)
-            if (t != null) t.text = s;
+        string s =
+            Mathf.CeilToInt(remainingTime).ToString();
 
-        float f = remainingTime / limitTime;
+        foreach (var t in timerTexts)
+        {
+            if (t != null)
+                t.text = s;
+        }
+
+        float f = limitTime > 0f
+            ? remainingTime / limitTime
+            : 0f;
+
         foreach (var g in timerGauges)
-            if (g != null) g.fillAmount = f;
+        {
+            if (g != null)
+                g.fillAmount = f;
+        }
     }
 }
