@@ -5,21 +5,29 @@ public class BallGKHitDetector : MonoBehaviour
 {
     private bool scoredThisShot = false;
 
-    // ポイントダウンカードの発動状態
+    // カード効果の状態
     private bool pointDownActive = false;
+    private bool nullifyActive = false;
 
-    // ポイントダウンカードを発動
+    // ポイントダウン発動
     public void ActivatePointDown()
     {
         pointDownActive = true;
-        Debug.Log("ポイントダウンカード発動！");
+        nullifyActive = false;
+    }
+
+    // 無効化発動
+    public void ActivateNullify()
+    {
+        nullifyActive = true;
+        pointDownActive = false;
     }
 
     // カード効果を解除
-    public void DeactivatePointDown()
+    public void ResetCardEffects()
     {
         pointDownActive = false;
-        Debug.Log("ポイントダウンカード解除！");
+        nullifyActive = false;
     }
 
     private void OnCollisionEnter(Collision collision)
@@ -42,12 +50,16 @@ public class BallGKHitDetector : MonoBehaviour
         // 通常の得点
         int point = hitPoint.Point;
 
-        // ポイントダウン発動中かつ胴体に当たった場合
-        if (pointDownActive &&
+        // 無効化は胴体だけに適用
+        if (nullifyActive &&
             collision.collider.name == "BodyCollider")
         {
+            point = 0;
+        }
+        // ポイントダウンはGK全身に適用
+        else if (pointDownActive)
+        {
             point = -point;
-            Debug.Log("ポイントダウン！胴体ヒット：" + point + "点");
         }
 
         // 得点を加算
@@ -58,7 +70,8 @@ public class BallGKHitDetector : MonoBehaviour
         // HeadColliderに当たった場合
         if (collision.collider.name == "HeadCollider")
         {
-            GKHeadFly headFly = FindObjectOfType<GKHeadFly>();
+            GKHeadFly headFly =
+                FindObjectOfType<GKHeadFly>();
 
             if (headFly != null)
             {
@@ -75,5 +88,8 @@ public class BallGKHitDetector : MonoBehaviour
     public void ResetForNextShot()
     {
         scoredThisShot = false;
+
+        // 前のシュートのカード効果を解除
+        ResetCardEffects();
     }
 }
