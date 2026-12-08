@@ -5,6 +5,23 @@ public class BallGKHitDetector : MonoBehaviour
 {
     private bool scoredThisShot = false;
 
+    // ポイントダウンカードの発動状態
+    private bool pointDownActive = false;
+
+    // ポイントダウンカードを発動
+    public void ActivatePointDown()
+    {
+        pointDownActive = true;
+        Debug.Log("ポイントダウンカード発動！");
+    }
+
+    // カード効果を解除
+    public void DeactivatePointDown()
+    {
+        pointDownActive = false;
+        Debug.Log("ポイントダウンカード解除！");
+    }
+
     private void OnCollisionEnter(Collision collision)
     {
         if (scoredThisShot)
@@ -22,8 +39,19 @@ public class BallGKHitDetector : MonoBehaviour
             return;
         }
 
+        // 通常の得点
+        int point = hitPoint.Point;
+
+        // ポイントダウン発動中かつ胴体に当たった場合
+        if (pointDownActive &&
+            collision.collider.name == "BodyCollider")
+        {
+            point = -point;
+            Debug.Log("ポイントダウン！胴体ヒット：" + point + "点");
+        }
+
         // 得点を加算
-        ScoreManager.Instance.AddScore(hitPoint.Point);
+        ScoreManager.Instance.AddScore(point);
 
         scoredThisShot = true;
 
