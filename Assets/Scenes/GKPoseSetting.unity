@@ -2014,7 +2014,7 @@ MonoBehaviour:
   playerRoot: {fileID: 1504745534}
   moveSensitivity: 0.01
   moveAreaCollider: {fileID: 440238972}
-  wholeBodyPivot: {fileID: 0}
+  wholeBodyPivot: {fileID: 1504745534}
   wholeBodyRingRadius: 0.55
   wholeBodyRingWidth: 0.012
   wholeBodyRingClickDistance: 18
