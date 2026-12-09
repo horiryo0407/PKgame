@@ -237,7 +237,7 @@ public class GKMouseBoneDrag : MonoBehaviour
             foreach (Transform child in allChildren)
             {
                 if (child.name.ToLowerInvariant() == "hip")
-                {
+                            {
                     wholeBodyPivot = child;
                     break;
                 }
