@@ -26,7 +26,7 @@ public class GKDirectJointControl : MonoBehaviour
     public float bendSideLimit = 20f;
     public float thighSideLimit = 45f;
 
-    [Header("手首IK設定")]
+    [Header("手首・足先IK設定")]
     public float ikPointClickDistance = 35f;
     public float ikDragSensitivity = 1f;
     public float ikArmLengthMargin = 0.02f;
@@ -75,6 +75,10 @@ public class GKDirectJointControl : MonoBehaviour
 
     private IKArm leftArm;
     private IKArm rightArm;
+
+    private IKArm leftLeg;
+    private IKArm rightLeg;
+
     private IKArm selectedArm;
 
     private Vector3 selectedWorldAxis;
@@ -108,6 +112,7 @@ public class GKDirectJointControl : MonoBehaviour
         CreateMaterials();
         CreateJointPoints();
 
+        // 左腕
         leftArm = CreateIKArm(
             "左腕",
             "lShldrBend",
@@ -115,11 +120,28 @@ public class GKDirectJointControl : MonoBehaviour
             "lHand"
         );
 
+        // 右腕
         rightArm = CreateIKArm(
             "右腕",
             "rShldrBend",
             "rForearmBend",
             "rHand"
+        );
+
+        // 左足
+        leftLeg = CreateIKArm(
+            "左足",
+            "lThighBend",
+            "lShin",
+            "lFoot"
+        );
+
+        // 右足
+        rightLeg = CreateIKArm(
+            "右足",
+            "rThighBend",
+            "rShin",
+            "rFoot"
         );
 
         SetEditing(enableEditing);
@@ -142,7 +164,7 @@ public class GKDirectJointControl : MonoBehaviour
 
         if (Mouse.current.leftButton.wasPressedThisFrame)
         {
-            // 手首ポイントを優先して選択
+            // IKポイントを優先して選択
             if (!TrySelectIKArm(mousePosition))
                 TrySelectJoint(mousePosition);
         }
@@ -169,7 +191,7 @@ public class GKDirectJointControl : MonoBehaviour
         {
             SolveIK(selectedArm);
 
-            // IKで動かした肩・肘の回転を保存する
+            // IKで動かした関節の回転を保存
             SaveIKRotations(selectedArm);
         }
 
@@ -372,7 +394,7 @@ public class GKDirectJointControl : MonoBehaviour
     }
 
     // --------------------------------
-    // 手首IKポイントの作成
+    // IKポイントの作成
     // --------------------------------
 
     private Transform FindBone(string boneName)
@@ -456,7 +478,7 @@ public class GKDirectJointControl : MonoBehaviour
 
         arm.ready = true;
 
-        Debug.Log(label + "の手首IKポイントを作成しました。");
+        Debug.Log(label + "のIKポイントを作成しました。");
 
         return arm;
     }
@@ -465,6 +487,8 @@ public class GKDirectJointControl : MonoBehaviour
     {
         UpdateOneIKPoint(leftArm);
         UpdateOneIKPoint(rightArm);
+        UpdateOneIKPoint(leftLeg);
+        UpdateOneIKPoint(rightLeg);
     }
 
     private void UpdateOneIKPoint(IKArm arm)
@@ -509,7 +533,7 @@ public class GKDirectJointControl : MonoBehaviour
     }
 
     // --------------------------------
-    // 手首ポイントの選択とドラッグ
+    // IKポイントの選択とドラッグ
     // --------------------------------
 
     private bool TrySelectIKArm(Vector2 mousePosition)
@@ -520,6 +544,8 @@ public class GKDirectJointControl : MonoBehaviour
 
         CheckIKArm(leftArm, mousePosition, ref closest);
         CheckIKArm(rightArm, mousePosition, ref closest);
+        CheckIKArm(leftLeg, mousePosition, ref closest);
+        CheckIKArm(rightLeg, mousePosition, ref closest);
 
         if (selectedArm == null)
             return false;
@@ -902,7 +928,7 @@ public class GKDirectJointControl : MonoBehaviour
             if (joint.bone == null)
                 continue;
 
-            // IKで操作中の肩・肘はIK側に任せる
+            // IKで操作中の関節はIK側に任せる
             if (selectedArm != null &&
                 dragging &&
                 (joint.bone == selectedArm.shoulder ||
@@ -951,6 +977,8 @@ public class GKDirectJointControl : MonoBehaviour
 
         SetIKPointsActive(leftArm, enabled);
         SetIKPointsActive(rightArm, enabled);
+        SetIKPointsActive(leftLeg, enabled);
+        SetIKPointsActive(rightLeg, enabled);
 
         EndDrag();
     }
@@ -980,6 +1008,8 @@ public class GKDirectJointControl : MonoBehaviour
 
         DestroyIKArm(leftArm);
         DestroyIKArm(rightArm);
+        DestroyIKArm(leftLeg);
+        DestroyIKArm(rightLeg);
 
         if (pointMaterial != null)
             Destroy(pointMaterial);
