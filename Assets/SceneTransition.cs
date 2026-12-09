@@ -14,8 +14,15 @@ public class SceneTransition : MonoBehaviour
 
     [Header("キッカー側のUI表示")]
     [SerializeField] private Canvas kkSideCanvas;
+
     [Header("キーパー側のUI表示")]
     [SerializeField] private Canvas gkSideCanvas;
+
+    [Header("カード選択画面")]
+    [SerializeField] private Canvas gkCardCanvas;
+
+    [Header("GKカード管理")]
+    [SerializeField] private GKCardManager gkCardManager;
 
     [Header("シュート後の待ち時間")]
     [SerializeField] private float transitionDelay = 2f;
@@ -69,6 +76,12 @@ public class SceneTransition : MonoBehaviour
                 FindAnyObjectByType<ShooterCameraRig>();
         }
 
+        if (gkCardManager == null)
+        {
+            gkCardManager =
+                FindAnyObjectByType<GKCardManager>();
+        }
+
         ApplyTurnSettings();
 
         // カメラの表示先を設定
@@ -79,7 +92,7 @@ public class SceneTransition : MonoBehaviour
             cameraRig.StartAim();
         }
 
-        // 初回ゲーム開始時もGKタイマーを開始
+        // 初回ゲーム開始時もカード選択から開始
         StartCoroutine(StartInitialGKTimer());
     }
 
@@ -92,11 +105,9 @@ public class SceneTransition : MonoBehaviour
         if (kkCamera == null || gkCamera == null)
             return;
 
-        // GKカメラの位置をKKカメラに合わせる
         gkCamera.transform.position =
             kkCamera.transform.position;
 
-        // GKカメラの角度をKKカメラに合わせる
         gkCamera.transform.rotation =
             kkCamera.transform.rotation;
     }
@@ -124,15 +135,23 @@ public class SceneTransition : MonoBehaviour
             gkCamera.targetDisplay = 0;
         }
 
-
-        if (kkSideCanvas != null)//UI入れ替え
+        if (kkSideCanvas != null)
         {
-            kkSideCanvas.targetDisplay = kkCamera.targetDisplay;
+            kkSideCanvas.targetDisplay =
+                kkCamera.targetDisplay;
         }
 
         if (gkSideCanvas != null)
         {
-            gkSideCanvas.targetDisplay = gkCamera.targetDisplay;
+            gkSideCanvas.targetDisplay =
+                gkCamera.targetDisplay;
+        }
+
+        // カード選択画面をGK側のDisplayに設定
+        if (gkCardCanvas != null)
+        {
+            gkCardCanvas.targetDisplay =
+                gkCamera.targetDisplay;
         }
 
         if (cursorLock != null)
@@ -148,20 +167,19 @@ public class SceneTransition : MonoBehaviour
         );
     }
 
-    // 初回ゲーム開始時のタイマー処理
+    // 初回ゲーム開始時のカード選択
     private IEnumerator StartInitialGKTimer()
     {
         yield return new WaitForSecondsRealtime(
             timerStartDelay
         );
 
-        StartGKTimer();
+        BeginGKCardSelection();
     }
 
     // 現在のターンに合わせて設定
     private void ApplyTurnSettings()
     {
-        // プレイヤーの色を変更
         TurnSkinManager skin =
             FindAnyObjectByType<TurnSkinManager>();
 
@@ -170,7 +188,6 @@ public class SceneTransition : MonoBehaviour
             skin.ApplyTurn(currentPlayer + 1);
         }
 
-        // GKPoseOnSpaceの適用状態をリセット
         GKPoseOnSpace poseOnSpace =
             FindAnyObjectByType<GKPoseOnSpace>();
 
@@ -195,7 +212,42 @@ public class SceneTransition : MonoBehaviour
         );
     }
 
-    // GKタイマーを開始
+    // GKのカード選択を開始
+    private void BeginGKCardSelection()
+    {
+        if (gkCardManager == null)
+        {
+            gkCardManager =
+                FindAnyObjectByType<GKCardManager>();
+        }
+
+        if (gkCardManager != null)
+        {
+            // currentPlayerはキッカーなので、GKは反対のプレイヤー
+            int gkPlayerNumber =
+                currentPlayer == 0 ? 2 : 1;
+
+            gkCardManager.BeginSelection(
+                gkPlayerNumber
+            );
+
+            Debug.Log(
+                "プレイヤー" + gkPlayerNumber +
+                "のGKカード選択を開始しました！"
+            );
+        }
+        else
+        {
+            Debug.LogError(
+                "GKCardManagerが見つかりません！" +
+                "通常のGKタイマーを開始します。"
+            );
+
+            StartGKTimer();
+        }
+    }
+
+    // GKタイマーを開始（カード管理が見つからない場合の予備）
     private void StartGKTimer()
     {
         GKPositionTimer timer =
@@ -223,7 +275,6 @@ public class SceneTransition : MonoBehaviour
 
         isTransitioning = true;
 
-        // 結果表示用のカメラ設定
         StartResultCamera();
 
         Debug.Log("シュートを検知しました！");
@@ -242,7 +293,6 @@ public class SceneTransition : MonoBehaviour
             return;
         }
 
-        // GKカメラの元の設定を保存
         originalGKCameraPosition =
             gkCamera.transform.position;
 
@@ -254,11 +304,9 @@ public class SceneTransition : MonoBehaviour
 
         originalCameraSaved = true;
 
-        // 結果確認中はKKカメラと同じ対象を映す
         gkCamera.cullingMask =
             kkCamera.cullingMask;
 
-        // GKカメラをKKカメラに同期開始
         syncGKCameraToKK = true;
 
         Debug.Log(
@@ -272,18 +320,14 @@ public class SceneTransition : MonoBehaviour
         if (gkCamera == null || !originalCameraSaved)
             return;
 
-        // カメラの同期を停止
         syncGKCameraToKK = false;
 
-        // 元の位置に戻す
         gkCamera.transform.position =
             originalGKCameraPosition;
 
-        // 元の角度に戻す
         gkCamera.transform.rotation =
             originalGKCameraRotation;
 
-        // 元のCulling Maskに戻す
         gkCamera.cullingMask =
             originalGKCameraMask;
 
@@ -301,7 +345,6 @@ public class SceneTransition : MonoBehaviour
             transitionDelay + "秒後にターンを交代します。"
         );
 
-        // 結果確認のため待機
         yield return new WaitForSecondsRealtime(
             transitionDelay
         );
@@ -327,7 +370,6 @@ public class SceneTransition : MonoBehaviour
         {
             Debug.Log("10投終了！試合終了です！");
 
-            // 最終結果を少し見せてから、結果シーンへ
             yield return new WaitForSecondsRealtime(
                 resultSceneDelay
             );
@@ -413,8 +455,8 @@ public class SceneTransition : MonoBehaviour
             timerStartDelay
         );
 
-        // 次のGKタイマーを開始
-        StartGKTimer();
+        // 次のGKのカード選択を開始
+        BeginGKCardSelection();
 
         isTransitioning = false;
 

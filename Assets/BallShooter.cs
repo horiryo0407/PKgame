@@ -202,6 +202,21 @@ public class BallShooter : MonoBehaviour
         Debug.Log("キッカー操作：" + (enabled ? "ON" : "OFF"));
     }
 
+    // エイムリングの表示・非表示
+    public void SetAimRingVisible(bool visible)
+    {
+        if (ringObject != null)
+        {
+            ringObject.gameObject.SetActive(visible);
+
+            Debug.Log("エイムリング表示状態：" + visible);
+        }
+        else
+        {
+            Debug.LogWarning("エイムリングが見つかりません！");
+        }
+    }
+
     void UpdateAimPosition()
     {
         Vector3 localPosition = new Vector3(
