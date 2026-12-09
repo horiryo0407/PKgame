@@ -1809,8 +1809,10 @@ MonoBehaviour:
   allowShooting: 1
   loadSavedAimOnStart: 0
   saveAimWithEnter: 1
+  shooterKick: {fileID: 1238490894}
+  gkPoseOnSpace: {fileID: 5885941}
+  cameraRig: {fileID: 786441255}
   sceneTransition: {fileID: 1656497318}
-  blackoutFreezeController: {fileID: 0}
 --- !u!4 &181203787
 Transform:
   m_ObjectHideFlags: 0
@@ -10520,7 +10522,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ShooterKick
   animator: {fileID: 1238490895}
-  cameraRig: {fileID: 786441255}
 --- !u!95 &1238490895
 Animator:
   serializedVersion: 7
