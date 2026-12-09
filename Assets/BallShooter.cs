@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -33,11 +32,13 @@ public class BallShooter : MonoBehaviour
     [SerializeField] private bool loadSavedAimOnStart = false;
     [SerializeField] private bool saveAimWithEnter = false;
 
+    [Header("連動する演出・対象")]
+    [SerializeField] private ShooterKick shooterKick;
+    [SerializeField] private GKPoseOnSpace gkPoseOnSpace;
+    [SerializeField] private ShooterCameraRig cameraRig;
+
     [Header("シーン遷移")]
     [SerializeField] private SceneTransition sceneTransition;
-
-    [Header("フリーズ演出")]
-    [SerializeField] private BlackoutFreezeController blackoutFreezeController;
 
     private bool hasShot;
     private bool aimInputLocked;
@@ -76,6 +77,11 @@ public class BallShooter : MonoBehaviour
         {
             Debug.LogError("Aim Centerが設定されていません。");
             return;
+        }
+
+        if (cameraRig == null)
+        {
+            cameraRig = FindAnyObjectByType<ShooterCameraRig>();
         }
 
         initialBallPosition = ballRigidbody.position;
@@ -181,7 +187,7 @@ public class BallShooter : MonoBehaviour
              Keyboard.current.spaceKey.wasPressedThisFrame);
 
         if (shootPressed)
-            BeginShoot();
+            Shoot();
     }
 
     void LateUpdate()
@@ -307,38 +313,15 @@ public class BallShooter : MonoBehaviour
         );
     }
 
-    private void BeginShoot()
-    {
-        if (!shooterControlEnabled ||
-            hasShot ||
-            aimInputLocked)
-        {
-            return;
-        }
-
-        aimInputLocked = true;
-
-        if (blackoutFreezeController != null)
-            blackoutFreezeController.TryStartFreeze(Shoot);
-        else
-        {
-            Debug.LogWarning(
-                "BlackoutFreezeControllerが設定されていません。通常シュートします。"
-            );
-
-            Shoot();
-        }
-    }
-
     public void Shoot()
     {
         if (!shooterControlEnabled ||
             !allowShooting ||
             hasShot ||
+            aimInputLocked ||
             ballRigidbody == null ||
             aimPoint == null)
         {
-            aimInputLocked = false;
             return;
         }
 
@@ -347,34 +330,41 @@ public class BallShooter : MonoBehaviour
 
         if (direction.sqrMagnitude < 0.0001f)
         {
-            aimInputLocked = false;
             return;
         }
 
         direction.Normalize();
 
-        ShooterCameraRig cameraRig =
-            FindAnyObjectByType<ShooterCameraRig>();
-
-        if (cameraRig != null)
-            cameraRig.StartKick();
-        else
-            Debug.LogError("ShooterCameraRigが見つかりません！");
-
+        aimInputLocked = true;
         hasShot = true;
         shooterControlEnabled = false;
 
         if (ringObject != null)
             ringObject.gameObject.SetActive(false);
 
+        // 1. ボール発射
         ballRigidbody.useGravity = false;
         ballRigidbody.isKinematic = false;
-
         ballRigidbody.collisionDetectionMode =
             CollisionDetectionMode.ContinuousDynamic;
+        ballRigidbody.linearVelocity = direction * shootSpeed;
 
-        ballRigidbody.linearVelocity =
-            direction * shootSpeed;
+        // 2. キックアニメ
+        if (shooterKick != null)
+            shooterKick.TriggerKick();
+
+        // 3. GKポーズ移動
+        if (gkPoseOnSpace != null)
+            gkPoseOnSpace.StartPoseMove();
+
+        // 4. カメラ遷移
+        if (cameraRig == null)
+            cameraRig = FindAnyObjectByType<ShooterCameraRig>();
+
+        if (cameraRig != null)
+            cameraRig.StartKick();
+        else
+            Debug.LogError("ShooterCameraRigが見つかりません！");
 
         if (sceneTransition != null)
             sceneTransition.StartTransitionTimer();
@@ -452,6 +442,16 @@ public class BallShooter : MonoBehaviour
         {
             Debug.LogError("BallGKHitDetectorが見つかりません！");
         }
+
+        // 連動側のリセットもまとめて行う場合
+        if (shooterKick != null)
+            shooterKick.ResetKick();
+
+        if (gkPoseOnSpace != null)
+            gkPoseOnSpace.ResetPoseApplied();
+
+        if (cameraRig != null)
+            cameraRig.StartAim();
 
         // キッカー操作は禁止したまま
         SetShooterControl(false);

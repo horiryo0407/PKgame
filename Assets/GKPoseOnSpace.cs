@@ -1,7 +1,5 @@
-
 using System.Collections;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 public class GKPoseOnSpace : MonoBehaviour
 {
@@ -27,36 +25,27 @@ public class GKPoseOnSpace : MonoBehaviour
     private bool poseApplied = false;
     private Coroutine poseCoroutine;
 
-    void Update()
+    public void StartPoseMove()
     {
-        if (poseApplied)
-            return;
+        if (poseApplied) return;
 
-        bool keyboardPressed =
-            Keyboard.current != null &&
-            Keyboard.current.spaceKey.wasPressedThisFrame;
-
-        bool gamepadPressed =
-            Gamepad.current != null &&
-            Gamepad.current.buttonSouth.wasPressedThisFrame;
-
-        if (keyboardPressed || gamepadPressed)
+        if (!PlayerPrefs.HasKey(Prefix + "RootPos_x") ||
+            !PlayerPrefs.HasKey(Prefix + "hip_w"))
         {
-            if (PlayerPrefs.HasKey(Prefix + "RootPos_x") &&
-                PlayerPrefs.HasKey(Prefix + "hip_w"))
-            {
-                poseApplied = true;
-
-                poseCoroutine =
-                    StartCoroutine(MoveToSavedPose());
-            }
-            else
-            {
-                Debug.LogWarning(
-                    "保存データがありません。GKPoseSettingでPキーを押してください。"
-                );
-            }
+            Debug.LogWarning(
+                "保存データがありません。GKPoseSettingでPキーを押してください。"
+            );
+            return;
         }
+
+        poseApplied = true;
+
+        if (poseCoroutine != null)
+        {
+            StopCoroutine(poseCoroutine);
+        }
+
+        poseCoroutine = StartCoroutine(MoveToSavedPose());
     }
 
     IEnumerator MoveToSavedPose()
@@ -207,7 +196,6 @@ public class GKPoseOnSpace : MonoBehaviour
         );
     }
 
-    // 次のターンに備えてリセット
     public void ResetPoseApplied()
     {
         if (poseCoroutine != null)

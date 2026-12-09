@@ -1,10 +1,8 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 public class ShooterKick : MonoBehaviour
 {
     [SerializeField] private Animator animator;
-    [SerializeField] private ShooterCameraRig cameraRig;
 
     private bool hasKicked = false;
 
@@ -18,37 +16,22 @@ public class ShooterKick : MonoBehaviour
         hasKicked = false;
     }
 
-    void Update()
+    public void TriggerKick()
     {
         if (hasKicked) return;
 
-        bool gamepadKick =
-            Gamepad.current != null &&
-            Gamepad.current.buttonSouth.wasPressedThisFrame;
+        hasKicked = true;
 
-        bool keyboardKick =
-            Keyboard.current != null &&
-            Keyboard.current.spaceKey.wasPressedThisFrame;
-
-        if (gamepadKick || keyboardKick)
+        if (animator != null)
         {
-            hasKicked = true;
-
-            if (animator != null)
-            {
-                animator.SetTrigger("Kick");
-            }
-            if (cameraRig != null)
-            {
-                cameraRig.StartKick();
-            }
+            animator.SetTrigger("Kick");
         }
     }
-
 
     public void ResetKick()
     {
         hasKicked = false;
+
         if (animator != null)
         {
             animator.ResetTrigger("Kick");
