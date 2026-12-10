@@ -62,6 +62,13 @@ public class GKDirectJointControl : MonoBehaviour
     [Tooltip("円の色")]
     public Color moveHandleColor = Color.cyan;
 
+    [Header("移動円の位置調整")]
+    [Tooltip("hipから上下にずらす距離。お腹の位置に合わせて調整")]
+    public float moveHandleHeightOffset = 0.2f;
+
+    [Tooltip("カメラ側へ出す距離。円が身体に隠れる場合は大きくする")]
+    public float moveHandleForwardOffset = 0.2f;
+
     private class JointPoint
     {
         public Transform bone;
@@ -322,13 +329,23 @@ public class GKDirectJointControl : MonoBehaviour
 
     private Vector3 GetMoveHandleCenter()
     {
+        Vector3 center;
+
         if (hipBone != null)
-            return hipBone.position;
+            center = hipBone.position;
+        else if (movementRoot != null)
+            center = movementRoot.position;
+        else
+            center = transform.position;
 
-        if (movementRoot != null)
-            return movementRoot.position;
+        // hipの位置から、お腹の高さに合わせて上下に調整する。
+        center += Vector3.up * moveHandleHeightOffset;
 
-        return transform.position;
+        // カメラの手前側へ出して、GKの身体に円が隠れないようにする。
+        if (targetCamera != null)
+            center -= targetCamera.transform.forward * moveHandleForwardOffset;
+
+        return center;
     }
 
     private void UpdateMoveHandlePosition()
@@ -402,12 +419,10 @@ public class GKDirectJointControl : MonoBehaviour
             new Vector2(centerScreen.x, centerScreen.y)
         );
 
-        float difference = Mathf.Abs(
-            distanceFromCenter - moveHandleRadiusPixels
-        );
-
-        // 円の線の近くをクリックした場合だけ移動操作にする
-        if (difference > moveHandleClickDistance)
+        // 円の線だけでなく、円の内側全体をクリック判定にする。
+        // 中心をクリックしてもGK全体を移動できる。
+        if (distanceFromCenter >
+            moveHandleRadiusPixels + moveHandleClickDistance)
             return false;
 
         if (movementRoot == null)
@@ -421,7 +436,7 @@ public class GKDirectJointControl : MonoBehaviour
 
         movePlane = new Plane(
             targetCamera.transform.forward,
-            movementRoot.position
+            center
         );
 
         Ray ray =
@@ -430,7 +445,7 @@ public class GKDirectJointControl : MonoBehaviour
         if (movePlane.Raycast(ray, out float enter))
             previousMoveHit = ray.GetPoint(enter);
         else
-            previousMoveHit = movementRoot.position;
+            previousMoveHit = center;
 
         return true;
     }
