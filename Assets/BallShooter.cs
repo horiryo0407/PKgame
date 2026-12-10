@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -36,6 +37,10 @@ public class BallShooter : MonoBehaviour
     [SerializeField] private ShooterKick shooterKick;
     [SerializeField] private GKPoseOnSpace gkPoseOnSpace;
     [SerializeField] private ShooterCameraRig cameraRig;
+
+    [Header("ボールを持つ・離す")]
+    [SerializeField] private BallHold ballHold;
+    [SerializeField] private float releaseDelay = 0.4f;
 
     [Header("シーン遷移")]
     [SerializeField] private SceneTransition sceneTransition;
@@ -122,6 +127,10 @@ public class BallShooter : MonoBehaviour
         CreateAimRing();
 
         SetShooterControl(false);
+
+        // ボールを手に持たせる
+        if (ballHold != null)
+            ballHold.StartHold();
     }
 
     void Update()
@@ -342,12 +351,8 @@ public class BallShooter : MonoBehaviour
         if (ringObject != null)
             ringObject.gameObject.SetActive(false);
 
-        // 1. ボール発射
-        ballRigidbody.useGravity = false;
-        ballRigidbody.isKinematic = false;
-        ballRigidbody.collisionDetectionMode =
-            CollisionDetectionMode.ContinuousDynamic;
-        ballRigidbody.linearVelocity = direction * shootSpeed;
+        // 1. ボール発射（手を離すタイミングまで待つ）
+        StartCoroutine(LaunchBall());
 
         // 2. キックアニメ
         if (shooterKick != null)
@@ -372,8 +377,33 @@ public class BallShooter : MonoBehaviour
             Debug.LogError("SceneTransitionが設定されていません。");
     }
 
+    private IEnumerator LaunchBall()
+    {
+        yield return new WaitForSeconds(releaseDelay);
+
+        if (ballHold != null)
+            ballHold.Release();
+
+        // 手を離した位置から、狙いの位置へ飛ばす
+        Vector3 direction =
+            aimPoint.position - ballRigidbody.position;
+
+        if (direction.sqrMagnitude < 0.0001f)
+            yield break;
+
+        direction.Normalize();
+
+        ballRigidbody.useGravity = false;
+        ballRigidbody.isKinematic = false;
+        ballRigidbody.collisionDetectionMode =
+            CollisionDetectionMode.ContinuousDynamic;
+        ballRigidbody.linearVelocity = direction * shootSpeed;
+    }
+
     public void ResetBall()
     {
+        StopAllCoroutines();
+
         if (ballRigidbody == null)
         {
             Debug.LogError("ボールのRigidbodyがありません！");
@@ -411,6 +441,10 @@ public class BallShooter : MonoBehaviour
         ballRigidbody.linearVelocity = Vector3.zero;
         ballRigidbody.angularVelocity = Vector3.zero;
         ballRigidbody.Sleep();
+
+        // ボールを手に持たせる
+        if (ballHold != null)
+            ballHold.StartHold();
 
         // 描画を戻す
         foreach (Renderer r in renderers)

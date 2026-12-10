@@ -160,6 +160,7 @@ GameObject:
   m_Component:
   - component: {fileID: 5885945}
   - component: {fileID: 5885944}
+  - component: {fileID: 5885946}
   - component: {fileID: 5885943}
   - component: {fileID: 5885942}
   - component: {fileID: 5885941}
@@ -339,6 +340,22 @@ Transform:
   - {fileID: 552381314}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 11.511, y: 2.015, z: -2.768}
+--- !u!114 &5885946
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5885937}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b2a871e986cdec140ac4e83863841cde, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BallHold
+  animator: {fileID: 5885944}
+  ball: {fileID: 2059947145}
+  handBone: 18
+  offset: {x: 0, y: 0.05, z: 0.1}
 --- !u!135 &10481290
 SphereCollider:
   m_ObjectHideFlags: 0
