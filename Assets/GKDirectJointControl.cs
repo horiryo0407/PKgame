@@ -22,14 +22,45 @@ public class GKDirectJointControl : MonoBehaviour
     public float smoothSpeed = 15f;
 
     [Header("回転制限")]
-    public float shoulderBlueLimit = 35f;
-    public float bendSideLimit = 20f;
+    public float shoulderBlueLimit = 45f;
+    public float bendSideLimit = 30f;
     public float thighSideLimit = 45f;
+
+    [Header("腕のIK可動域（人間の目安）")]
+    [Tooltip("肩を万歳方向へ動かせる最大角度")]
+    public float armShoulderLimit = 90f;
+
+    [Tooltip("初期姿勢から気を付け方向へ下げられる角度。まずは10度がおすすめ")]
+    [Range(0f, 45f)]
+    public float armShoulderDownLimit = 10f;
+
+    [Tooltip("肘のIK最大屈曲角度の目安")]
+    public float armElbowLimit = 140f;
 
     [Header("手首・足先IK設定")]
     public float ikPointClickDistance = 35f;
     public float ikDragSensitivity = 1f;
+
+    [Range(1f, 30f)]
+    public float ikTargetSmoothSpeed = 12f;
+
     public float ikArmLengthMargin = 0.02f;
+
+    [Header("GK全体の移動ハンドル")]
+    [Tooltip("GK全体を動かすTransform。空欄ならこのスクリプトが付いているオブジェクトを動かす")]
+    public Transform movementRoot;
+
+    [Tooltip("移動ハンドルの円の半径（画面上のピクセル）")]
+    public float moveHandleRadiusPixels = 38f;
+
+    [Tooltip("円をクリックしたと判定する幅（画面上のピクセル）")]
+    public float moveHandleClickDistance = 18f;
+
+    [Tooltip("円の線の太さ")]
+    public float moveHandleLineWidth = 0.012f;
+
+    [Tooltip("円の色")]
+    public Color moveHandleColor = Color.cyan;
 
     private class JointPoint
     {
@@ -66,6 +97,23 @@ public class GKDirectJointControl : MonoBehaviour
         public Plane dragPlane;
 
         public bool ready;
+
+        // IK開始時の状態
+        public Vector3 startShoulderPosition;
+        public Vector3 startElbowPosition;
+
+        public Vector3 startUpperDirection;
+        public Vector3 startLowerDirection;
+
+        public Vector3 startShoulderAxis;
+        public Vector3 startElbowAxis;
+
+        public Quaternion startShoulderRotation;
+        public Quaternion startElbowRotation;
+
+        // IKで計算した目標回転
+        public Quaternion targetShoulderRotation;
+        public Quaternion targetElbowRotation;
     }
 
     private readonly List<JointPoint> joints =
@@ -91,6 +139,16 @@ public class GKDirectJointControl : MonoBehaviour
 
     private Material pointMaterial;
     private Material lineMaterial;
+    private Material moveHandleMaterial;
+
+    // 移動ハンドル用
+    private Transform hipBone;
+    private GameObject moveHandleObject;
+    private LineRenderer moveHandleLine;
+
+    private bool movingBody;
+    private Plane movePlane;
+    private Vector3 previousMoveHit;
 
     private static readonly string[] TargetJointNames =
     {
@@ -111,6 +169,12 @@ public class GKDirectJointControl : MonoBehaviour
 
         CreateMaterials();
         CreateJointPoints();
+
+        if (movementRoot == null)
+            movementRoot = transform;
+
+        hipBone = FindBone("hip");
+        CreateMoveHandle();
 
         // 左腕
         leftArm = CreateIKArm(
@@ -154,6 +218,7 @@ public class GKDirectJointControl : MonoBehaviour
 
         UpdatePointPositions();
         UpdateIKPointPositions();
+        UpdateMoveHandlePosition();
         UpdateJointRotations();
 
         if (Mouse.current == null)
@@ -164,14 +229,20 @@ public class GKDirectJointControl : MonoBehaviour
 
         if (Mouse.current.leftButton.wasPressedThisFrame)
         {
-            // IKポイントを優先して選択
-            if (!TrySelectIKArm(mousePosition))
-                TrySelectJoint(mousePosition);
+            // 円形ハンドル → IKポイント → 通常の関節ポイント
+            if (!TrySelectMoveHandle(mousePosition))
+            {
+                if (!TrySelectIKArm(mousePosition))
+                    TrySelectJoint(mousePosition);
+            }
         }
 
         if (Mouse.current.leftButton.isPressed)
         {
-            if (selectedArm != null && dragging)
+            if (movingBody && dragging)
+                MoveBody(mousePosition);
+
+            else if (selectedArm != null && dragging)
                 MoveIKTarget(mousePosition);
 
             else if (selectedJoint != null && dragging)
@@ -190,12 +261,10 @@ public class GKDirectJointControl : MonoBehaviour
         if (selectedArm != null && dragging)
         {
             SolveIK(selectedArm);
-
-            // IKで動かした関節の回転を保存
-            SaveIKRotations(selectedArm);
         }
 
         UpdateIKPointPositions();
+        UpdateMoveHandlePosition();
     }
 
     private void CreateMaterials()
@@ -216,6 +285,175 @@ public class GKDirectJointControl : MonoBehaviour
         lineMaterial = new Material(shader);
         lineMaterial.color = Color.yellow;
         lineMaterial.renderQueue = 4000;
+
+        moveHandleMaterial = new Material(shader);
+        moveHandleMaterial.color = moveHandleColor;
+        moveHandleMaterial.renderQueue = 4001;
+    }
+
+    // --------------------------------
+    // GK全体の移動ハンドル
+    // --------------------------------
+
+    private void CreateMoveHandle()
+    {
+        moveHandleObject = new GameObject(
+            "GK_Move_Handle_Circle"
+        );
+
+        moveHandleLine =
+            moveHandleObject.AddComponent<LineRenderer>();
+
+        moveHandleLine.positionCount = 65;
+        moveHandleLine.loop = true;
+        moveHandleLine.useWorldSpace = true;
+
+        moveHandleLine.material = moveHandleMaterial;
+
+        moveHandleLine.startColor = moveHandleColor;
+        moveHandleLine.endColor = moveHandleColor;
+
+        moveHandleLine.startWidth = moveHandleLineWidth;
+        moveHandleLine.endWidth = moveHandleLineWidth;
+
+        moveHandleLine.numCapVertices = 4;
+        moveHandleLine.numCornerVertices = 4;
+    }
+
+    private Vector3 GetMoveHandleCenter()
+    {
+        if (hipBone != null)
+            return hipBone.position;
+
+        if (movementRoot != null)
+            return movementRoot.position;
+
+        return transform.position;
+    }
+
+    private void UpdateMoveHandlePosition()
+    {
+        if (moveHandleLine == null || targetCamera == null)
+            return;
+
+        Vector3 center = GetMoveHandleCenter();
+
+        Vector3 screenCenter =
+            targetCamera.WorldToScreenPoint(center);
+
+        if (screenCenter.z <= 0f)
+        {
+            moveHandleLine.enabled = false;
+            return;
+        }
+
+        moveHandleLine.enabled = enableEditing;
+
+        float worldRadius =
+            GetPointWorldSize(screenCenter.z) *
+            moveHandleRadiusPixels / pointSizePixels;
+
+        Vector3 cameraRight =
+            targetCamera.transform.right;
+
+        Vector3 cameraUp =
+            targetCamera.transform.up;
+
+        for (int i = 0; i < 65; i++)
+        {
+            float angle =
+                (i / 64f) * Mathf.PI * 2f;
+
+            Vector3 offset =
+                cameraRight * Mathf.Cos(angle) * worldRadius +
+                cameraUp * Mathf.Sin(angle) * worldRadius;
+
+            moveHandleLine.SetPosition(
+                i,
+                center + offset
+            );
+        }
+
+        float width = Mathf.Max(
+            moveHandleLineWidth,
+            worldRadius * 0.035f
+        );
+
+        moveHandleLine.startWidth = width;
+        moveHandleLine.endWidth = width;
+    }
+
+    private bool TrySelectMoveHandle(Vector2 mousePosition)
+    {
+        if (moveHandleLine == null ||
+            !moveHandleLine.enabled)
+            return false;
+
+        Vector3 center = GetMoveHandleCenter();
+
+        Vector3 centerScreen =
+            targetCamera.WorldToScreenPoint(center);
+
+        if (centerScreen.z <= 0f)
+            return false;
+
+        float distanceFromCenter = Vector2.Distance(
+            mousePosition,
+            new Vector2(centerScreen.x, centerScreen.y)
+        );
+
+        float difference = Mathf.Abs(
+            distanceFromCenter - moveHandleRadiusPixels
+        );
+
+        // 円の線の近くをクリックした場合だけ移動操作にする
+        if (difference > moveHandleClickDistance)
+            return false;
+
+        if (movementRoot == null)
+            movementRoot = transform;
+
+        movingBody = true;
+        dragging = true;
+
+        selectedArm = null;
+        selectedJoint = null;
+
+        movePlane = new Plane(
+            targetCamera.transform.forward,
+            movementRoot.position
+        );
+
+        Ray ray =
+            targetCamera.ScreenPointToRay(mousePosition);
+
+        if (movePlane.Raycast(ray, out float enter))
+            previousMoveHit = ray.GetPoint(enter);
+        else
+            previousMoveHit = movementRoot.position;
+
+        return true;
+    }
+
+    private void MoveBody(Vector2 mousePosition)
+    {
+        if (movementRoot == null)
+            return;
+
+        Ray ray =
+            targetCamera.ScreenPointToRay(mousePosition);
+
+        if (!movePlane.Raycast(ray, out float enter))
+            return;
+
+        Vector3 currentHit = ray.GetPoint(enter);
+
+        Vector3 delta =
+            currentHit - previousMoveHit;
+
+        movementRoot.position += delta;
+
+        previousMoveHit = currentHit;
     }
 
     // --------------------------------
@@ -556,6 +794,9 @@ public class GKDirectJointControl : MonoBehaviour
         selectedArm.targetPosition =
             selectedArm.hand.position;
 
+        // ドラッグ開始時のポーズを保存
+        CaptureIKStartPose(selectedArm);
+
         selectedArm.dragPlane = new Plane(
             targetCamera.transform.forward,
             selectedArm.hand.position
@@ -626,9 +867,53 @@ public class GKDirectJointControl : MonoBehaviour
                 Vector3.Lerp(
                     selectedArm.targetPosition,
                     hitPosition + selectedArm.dragOffset,
-                    ikDragSensitivity
+                    Mathf.Clamp01(ikDragSensitivity) *
+                    (1f - Mathf.Exp(-ikTargetSmoothSpeed * Time.deltaTime))
                 );
         }
+    }
+
+    // --------------------------------
+    // IK開始時のポーズ保存
+    // --------------------------------
+
+    private void CaptureIKStartPose(IKArm arm)
+    {
+        arm.startShoulderPosition =
+            arm.shoulder.position;
+
+        arm.startElbowPosition =
+            arm.elbow.position;
+
+        arm.startShoulderRotation =
+            arm.shoulder.rotation;
+
+        arm.startElbowRotation =
+            arm.elbow.rotation;
+
+        arm.startUpperDirection =
+            arm.elbow.position -
+            arm.shoulder.position;
+
+        arm.startLowerDirection =
+            arm.hand.position -
+            arm.elbow.position;
+
+        arm.startShoulderAxis =
+            arm.shoulder.TransformDirection(
+                Vector3.forward
+            ).normalized;
+
+        arm.startElbowAxis =
+            arm.elbow.TransformDirection(
+                Vector3.forward
+            ).normalized;
+
+        arm.targetShoulderRotation =
+            arm.startShoulderRotation;
+
+        arm.targetElbowRotation =
+            arm.startElbowRotation;
     }
 
     // --------------------------------
@@ -641,7 +926,7 @@ public class GKDirectJointControl : MonoBehaviour
             return;
 
         Vector3 shoulderPosition =
-            arm.shoulder.position;
+            arm.startShoulderPosition;
 
         Vector3 targetDirection =
             arm.targetPosition - shoulderPosition;
@@ -665,10 +950,13 @@ public class GKDirectJointControl : MonoBehaviour
             maxDistance
         );
 
-        Vector3 direction = targetDirection.normalized;
+        Vector3 direction =
+            targetDirection.normalized;
 
+        // 肘・膝が曲がる方向
         Vector3 currentBend =
-            arm.elbow.position - shoulderPosition;
+            arm.startElbowPosition -
+            arm.startShoulderPosition;
 
         Vector3 bendDirection =
             Vector3.ProjectOnPlane(
@@ -698,6 +986,7 @@ public class GKDirectJointControl : MonoBehaviour
         float b = arm.lowerLength;
         float d = distance;
 
+        // 三角形の計算
         float x = (
             a * a + d * d - b * b
         ) / (2f * d);
@@ -711,34 +1000,192 @@ public class GKDirectJointControl : MonoBehaviour
             direction * x +
             bendDirection * h;
 
-        Vector3 currentUpper =
-            arm.elbow.position - arm.shoulder.position;
+        // --------------------------------
+        // 肩・太ももの目標回転
+        // --------------------------------
 
         Vector3 desiredUpper =
-            desiredElbow - arm.shoulder.position;
+            desiredElbow - shoulderPosition;
 
-        arm.shoulder.rotation =
-            Quaternion.FromToRotation(
-                currentUpper,
-                desiredUpper
-            ) * arm.shoulder.rotation;
+        float upperAngle = Vector3.SignedAngle(
+            arm.startUpperDirection,
+            desiredUpper,
+            arm.startShoulderAxis
+        );
 
-        Vector3 currentLower =
-            arm.hand.position - arm.elbow.position;
+        // 腕の肩は、初期姿勢から万歳方向へは広く動かし、
+        // 気を付け方向へは少しだけ下げられるようにする。
+        // 下方向の符号は左右の腕やモデルのボーン軸で逆になるため、
+        // ワールド下方向へ動く回転の符号を毎回判定する。
+        if (arm.label.Contains("腕"))
+        {
+            Vector3 oneDegreePositive =
+                Quaternion.AngleAxis(1f, arm.startShoulderAxis) *
+                arm.startUpperDirection.normalized;
+
+            float verticalChange =
+                oneDegreePositive.y -
+                arm.startUpperDirection.normalized.y;
+
+            float downSign = verticalChange < 0f ? 1f : -1f;
+
+            float downRelativeAngle = upperAngle * downSign;
+            downRelativeAngle = Mathf.Clamp(
+                downRelativeAngle,
+                -armShoulderLimit,
+                armShoulderDownLimit
+            );
+
+            upperAngle = downRelativeAngle * downSign;
+        }
+        else
+        {
+            float upperLimit = GetJointLimit(arm.shoulder.name);
+            upperAngle = Mathf.Clamp(
+                upperAngle,
+                -upperLimit,
+                upperLimit
+            );
+        }
+
+        arm.targetShoulderRotation =
+            Quaternion.AngleAxis(
+                upperAngle,
+                arm.startShoulderAxis
+            ) * arm.startShoulderRotation;
+
+        // 重要：肩の角度制限を適用した後の肘位置を再計算する。
+        // 制限前のdesiredElbowを使い続けると、目標手先と実際の腕が
+        // 食い違い、可動域の端で手首が瞬間移動する原因になる。
+        Quaternion shoulderDeltaForElbow =
+            arm.targetShoulderRotation *
+            Quaternion.Inverse(arm.startShoulderRotation);
+
+        Vector3 clampedUpperDirection =
+            shoulderDeltaForElbow * arm.startUpperDirection.normalized;
+
+        desiredElbow =
+            shoulderPosition + clampedUpperDirection * arm.upperLength;
+
+        // 肩の目標回転による肘側の軸の変化
+        Quaternion shoulderDelta =
+            arm.targetShoulderRotation *
+            Quaternion.Inverse(
+                arm.startShoulderRotation
+            );
+
+        // --------------------------------
+        // 肘・膝の目標回転
+        // --------------------------------
+
+        Vector3 currentElbowAxis =
+            shoulderDelta * arm.startElbowAxis;
+
+        Vector3 currentLowerDirection =
+            shoulderDelta * arm.startLowerDirection;
+
+        Quaternion elbowBaseRotation =
+            shoulderDelta * arm.startElbowRotation;
 
         Vector3 desiredLower =
-            arm.targetPosition - arm.elbow.position;
+            arm.targetPosition - desiredElbow;
 
-        if (currentLower.sqrMagnitude > 0.0001f &&
-            desiredLower.sqrMagnitude > 0.0001f)
+        if (desiredLower.sqrMagnitude > 0.0001f)
         {
-            arm.elbow.rotation =
-                Quaternion.FromToRotation(
-                    currentLower,
-                    desiredLower
-                ) * arm.elbow.rotation;
+            float lowerAngle = Vector3.SignedAngle(
+                currentLowerDirection,
+                desiredLower,
+                currentElbowAxis
+            );
+
+            // 腕の肘は最大約140度まで曲げられるようにする。
+            // 角度の符号はモデルのボーン軸に依存するため、
+            // 初期姿勢からの回転量として両方向に上限を設ける。
+            // 膝は従来の制限を維持する。
+            float lowerLimit = arm.label.Contains("腕")
+                ? armElbowLimit
+                : GetJointLimit(arm.elbow.name);
+
+            lowerAngle = Mathf.Clamp(
+                lowerAngle,
+                -lowerLimit,
+                lowerLimit
+            );
+
+            Quaternion elbowDelta = Quaternion.AngleAxis(
+                lowerAngle,
+                currentElbowAxis
+            );
+
+            arm.targetElbowRotation =
+                elbowDelta * elbowBaseRotation;
+
+            // 制限後の肩・肘の角度から、実際に到達できる手先位置を求める。
+            // 目標位置そのものをこの位置に戻すことで、範囲外へドラッグしても
+            // 手先がワープせず、境界上で止まり、マウスを戻せばそのまま動き出す。
+            Vector3 clampedLowerDirection =
+                elbowDelta * currentLowerDirection.normalized;
+
+            arm.targetPosition =
+                desiredElbow +
+                clampedLowerDirection * arm.lowerLength;
         }
     }
+
+    // --------------------------------
+    // IKの回転を滑らかに適用
+    // --------------------------------
+
+    private void UpdateJointRotations()
+    {
+        foreach (JointPoint joint in joints)
+        {
+            if (joint.bone == null)
+                continue;
+
+            // IK操作中の肩・太もも
+            if (selectedArm != null &&
+                dragging &&
+                joint.bone == selectedArm.shoulder)
+            {
+                joint.bone.rotation =
+                    Quaternion.Slerp(
+                        joint.bone.rotation,
+                        selectedArm.targetShoulderRotation,
+                        smoothSpeed * Time.deltaTime
+                    );
+
+                continue;
+            }
+
+            // IK操作中の肘・膝
+            if (selectedArm != null &&
+                dragging &&
+                joint.bone == selectedArm.elbow)
+            {
+                joint.bone.rotation =
+                    Quaternion.Slerp(
+                        joint.bone.rotation,
+                        selectedArm.targetElbowRotation,
+                        smoothSpeed * Time.deltaTime
+                    );
+
+                continue;
+            }
+
+            // 通常の関節操作
+            joint.bone.rotation =
+                Quaternion.Slerp(
+                    joint.bone.rotation,
+                    joint.targetRotation,
+                    smoothSpeed * Time.deltaTime
+                );
+        }
+    }
+
+    // --------------------------------
+    // IKで動かした回転を保存
+    // --------------------------------
 
     private void SaveIKRotations(IKArm arm)
     {
@@ -921,34 +1368,14 @@ public class GKDirectJointControl : MonoBehaviour
             ) * selectedJoint.startRotation;
     }
 
-    private void UpdateJointRotations()
-    {
-        foreach (JointPoint joint in joints)
-        {
-            if (joint.bone == null)
-                continue;
-
-            // IKで操作中の関節はIK側に任せる
-            if (selectedArm != null &&
-                dragging &&
-                (joint.bone == selectedArm.shoulder ||
-                 joint.bone == selectedArm.elbow))
-            {
-                continue;
-            }
-
-            joint.bone.rotation =
-                Quaternion.Slerp(
-                    joint.bone.rotation,
-                    joint.targetRotation,
-                    smoothSpeed * Time.deltaTime
-                );
-        }
-    }
+    // --------------------------------
+    // ドラッグ終了
+    // --------------------------------
 
     private void EndDrag()
     {
         dragging = false;
+        movingBody = false;
 
         // IKで動かした姿勢を保持する
         if (selectedArm != null)
@@ -980,6 +1407,9 @@ public class GKDirectJointControl : MonoBehaviour
         SetIKPointsActive(leftLeg, enabled);
         SetIKPointsActive(rightLeg, enabled);
 
+        if (moveHandleLine != null)
+            moveHandleLine.enabled = enabled;
+
         EndDrag();
     }
 
@@ -994,6 +1424,10 @@ public class GKDirectJointControl : MonoBehaviour
         if (arm.line != null)
             arm.line.enabled = enabled;
     }
+
+    // --------------------------------
+    // 終了処理
+    // --------------------------------
 
     private void OnDestroy()
     {
@@ -1011,11 +1445,17 @@ public class GKDirectJointControl : MonoBehaviour
         DestroyIKArm(leftLeg);
         DestroyIKArm(rightLeg);
 
+        if (moveHandleObject != null)
+            Destroy(moveHandleObject);
+
         if (pointMaterial != null)
             Destroy(pointMaterial);
 
         if (lineMaterial != null)
             Destroy(lineMaterial);
+
+        if (moveHandleMaterial != null)
+            Destroy(moveHandleMaterial);
     }
 
     private void DestroyIKArm(IKArm arm)
