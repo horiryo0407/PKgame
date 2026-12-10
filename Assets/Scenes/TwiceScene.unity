@@ -160,7 +160,6 @@ GameObject:
   m_Component:
   - component: {fileID: 5885945}
   - component: {fileID: 5885944}
-  - component: {fileID: 5885946}
   - component: {fileID: 5885943}
   - component: {fileID: 5885942}
   - component: {fileID: 5885941}
@@ -340,22 +339,6 @@ Transform:
   - {fileID: 552381314}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 11.511, y: 2.015, z: -2.768}
---- !u!114 &5885946
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5885937}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b2a871e986cdec140ac4e83863841cde, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BallHold
-  animator: {fileID: 5885944}
-  ball: {fileID: 2059947145}
-  handBone: 18
-  offset: {x: 0, y: 0.05, z: 0.1}
 --- !u!135 &10481290
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -1183,7 +1166,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &118397301
 Transform:
   m_ObjectHideFlags: 0
@@ -1227,7 +1210,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 118397300}
-  m_Enabled: 0
+  m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -1829,6 +1812,8 @@ MonoBehaviour:
   shooterKick: {fileID: 1238490894}
   gkPoseOnSpace: {fileID: 5885941}
   cameraRig: {fileID: 786441255}
+  ballHold: {fileID: 1828707009}
+  releaseDelay: 0.8
   sceneTransition: {fileID: 1656497318}
 --- !u!4 &181203787
 Transform:
@@ -2527,7 +2512,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 323726335}
-  m_Enabled: 0
+  m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -2586,8 +2571,8 @@ Transform:
   m_GameObject: {fileID: 323726335}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
-  m_LocalPosition: {x: -0.1739, y: 1.5106, z: -7.78}
-  m_LocalScale: {x: 4.201283, y: 3, z: 1}
+  m_LocalPosition: {x: -0.11, y: 1.55, z: -7.78}
+  m_LocalScale: {x: 3.2936893, y: 3, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1375122108}
@@ -10494,6 +10479,9 @@ PrefabInstance:
       addedObject: {fileID: 1238490895}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 054662fb7358ea04b963a5701706dff0, type: 3}
       insertIndex: -1
+      addedObject: {fileID: 1238490897}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 054662fb7358ea04b963a5701706dff0, type: 3}
+      insertIndex: -1
       addedObject: {fileID: 1238490894}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 054662fb7358ea04b963a5701706dff0, type: 3}
       insertIndex: -1
@@ -10561,6 +10549,22 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &1238490897
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1238490891}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b2a871e986cdec140ac4e83863841cde, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BallHold
+  animator: {fileID: 1238490895}
+  ball: {fileID: 2059947145}
+  handBone: 18
+  offset: {x: 0, y: 0.05, z: 0}
 --- !u!1 &1240656564
 GameObject:
   m_ObjectHideFlags: 0
@@ -11868,7 +11872,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1375122108
 Transform:
   m_ObjectHideFlags: 0
@@ -11912,7 +11916,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1375122107}
-  m_Enabled: 0
+  m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -13233,7 +13237,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1527615485
 Transform:
   m_ObjectHideFlags: 0
@@ -13277,7 +13281,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1527615484}
-  m_Enabled: 0
+  m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -19379,6 +19383,54 @@ Transform:
   - {fileID: 1708155570}
   m_Father: {fileID: 232691147}
   m_LocalEulerAnglesHint: {x: -43.007, y: -82.659, z: 62.305}
+--- !u!1 &1828707008
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1828707010}
+  - component: {fileID: 1828707009}
+  m_Layer: 0
+  m_Name: BallHold
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1828707009
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1828707008}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b2a871e986cdec140ac4e83863841cde, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BallHold
+  animator: {fileID: 1238490895}
+  ball: {fileID: 2059947145}
+  handBone: 18
+  offset: {x: 0, y: -0.13, z: 0}
+--- !u!4 &1828707010
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1828707008}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 859.79095, y: 0, z: -6488.813}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1832173545
 GameObject:
   m_ObjectHideFlags: 0
@@ -25935,4 +25987,5 @@ SceneRoots:
   - {fileID: 2098145845}
   - {fileID: 687680001}
   - {fileID: 1073368605}
+  - {fileID: 1828707010}
   - {fileID: 156460110}
