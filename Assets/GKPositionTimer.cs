@@ -6,7 +6,7 @@ using UnityEngine.UI;
 public class GKPositionTimer : MonoBehaviour
 {
     [Header("時間設定")]
-    public float limitTime = 10f;
+    public float limitTime = 15f;
 
     [Header("時間表示")]
     public TMP_Text[] timerTexts;
@@ -33,7 +33,14 @@ public class GKPositionTimer : MonoBehaviour
     // エイム消しカードの予約
     private bool aimHidePending = false;
 
-    void HideTimer()
+    private void Awake()
+    {
+        // ゲーム開始時はタイマーとWaitingTextを非表示
+        HideTimer();
+    }
+
+    // タイマーとWaitingTextを非表示
+    private void HideTimer()
     {
         foreach (var c in timerCanvases)
         {
@@ -41,21 +48,22 @@ public class GKPositionTimer : MonoBehaviour
                 c.SetActive(false);
         }
 
-        foreach (var w in waitingObjects)
-        {
-            if (w != null)
-                w.SetActive(false);
-        }
+        HideWaitingMessage();
     }
 
-    void ShowTimer()
+    // タイマーを表示
+    private void ShowTimer()
     {
         foreach (var c in timerCanvases)
         {
             if (c != null)
                 c.SetActive(true);
         }
+    }
 
+    // WaitingTextを表示
+    public void ShowWaitingMessage()
+    {
         foreach (var w in waitingObjects)
         {
             if (w != null)
@@ -63,13 +71,13 @@ public class GKPositionTimer : MonoBehaviour
         }
     }
 
-    // カード選択前からGK準備中を表示
-    public void ShowWaitingMessage()
+    // WaitingTextを非表示
+    public void HideWaitingMessage()
     {
         foreach (var w in waitingObjects)
         {
             if (w != null)
-                w.SetActive(true);
+                w.SetActive(false);
         }
     }
 
@@ -85,7 +93,9 @@ public class GKPositionTimer : MonoBehaviour
         remainingTime = limitTime;
         isFinished = false;
 
+        // タイマーとWaitingTextを表示
         ShowTimer();
+        ShowWaitingMessage();
 
         // Didaを初期状態に戻す
         if (poseSave != null)
@@ -140,7 +150,7 @@ public class GKPositionTimer : MonoBehaviour
         Debug.Log("GKのポーズ設定タイマー開始！");
     }
 
-    void Update()
+    private void Update()
     {
         if (isFinished)
             return;
@@ -152,6 +162,7 @@ public class GKPositionTimer : MonoBehaviour
             remainingTime = 0f;
             isFinished = true;
 
+            // タイマーとWaitingTextを非表示
             HideTimer();
 
             UpdateTimerText();
@@ -230,7 +241,7 @@ public class GKPositionTimer : MonoBehaviour
         );
     }
 
-    void UpdateTimerText()
+    private void UpdateTimerText()
     {
         string s =
             Mathf.CeilToInt(remainingTime).ToString();
