@@ -178,8 +178,7 @@ public class KKCardManager : MonoBehaviour
         FinishSelection();
     }
 
-    // GK側の画面に使用カードを表示する
-    // 表示できた場合は true を返す
+    // GK側の画面に使用カードを表示
     public bool ShowSelectedCardOnGKScreen()
     {
         if (selectedCard == CardType.None)
@@ -253,6 +252,19 @@ public class KKCardManager : MonoBehaviour
             cardEffectPanel.SetActive(false);
 
         cardEffectCoroutine = null;
+    }
+
+    // GK画面のカード表示を終了
+    public void HideSelectedCardOnGKScreen()
+    {
+        if (cardEffectPanel != null)
+            cardEffectPanel.SetActive(false);
+
+        if (cardEffectCoroutine != null)
+        {
+            StopCoroutine(cardEffectCoroutine);
+            cardEffectCoroutine = null;
+        }
     }
 
     // 暗転カードが選択されている場合に暗転を開始
