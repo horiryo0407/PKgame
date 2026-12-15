@@ -348,23 +348,46 @@ public class GKCardManager : MonoBehaviour
         UpdateButtonStates();
     }
 
+
     private void UpdateButtonStates()
     {
         bool canSelect = !selectionFinished;
 
-        if (pointDownButton != null)
-            pointDownButton.interactable =
-                canSelect && HasCard(CardType.PointDown);
+        UpdateCardButton(
+            pointDownButton,
+            canSelect && HasCard(CardType.PointDown)
+        );
 
-        if (MukoukaButton != null)
-            MukoukaButton.interactable =
-                canSelect && HasCard(CardType.Nullify);
+        UpdateCardButton(
+            MukoukaButton,
+            canSelect && HasCard(CardType.Nullify)
+        );
 
-        if (aimHideButton != null)
-            aimHideButton.interactable =
-                canSelect && HasCard(CardType.AimHide);
+        UpdateCardButton(
+            aimHideButton,
+            canSelect && HasCard(CardType.AimHide)
+        );
 
         if (skipButton != null)
             skipButton.interactable = canSelect;
     }
+
+    // カードの使用可否と画像の透明度を変更
+    private void UpdateCardButton(Button button, bool canUse)
+    {
+        if (button == null)
+            return;
+
+        button.interactable = canUse;
+
+        Image image = button.GetComponent<Image>();
+
+        if (image != null)
+        {
+            Color color = image.color;
+            color.a = canUse ? 1f : 0.35f;
+            image.color = color;
+        }
+    }
+
 }
