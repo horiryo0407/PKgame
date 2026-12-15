@@ -1,4 +1,5 @@
 
+using System.Collections;
 using UnityEngine;
 using TMPro;
 using UnityEngine.UI;
@@ -29,6 +30,8 @@ public class GKPositionTimer : MonoBehaviour
 
     private float remainingTime;
     private bool isFinished = true;
+    private bool isStarting = false;
+    private Coroutine startCoroutine;
 
     // エイム消しカードの予約
     private bool aimHidePending = false;
@@ -84,19 +87,55 @@ public class GKPositionTimer : MonoBehaviour
     // GKタイマー開始
     public void StartTimer()
     {
-        remainingTime = limitTime;
-        isFinished = false;
+        // 二重に開始されるのを防ぐ
+        if (isStarting || !isFinished)
+            return;
 
+        isStarting = true;
+
+        // タイマー表示を先に出す
         ShowTimer();
         ShowWaitingMessage();
 
-        // KKの暗転カードを確認
+        remainingTime = limitTime;
+        UpdateTimerText();
+
+        if (startCoroutine != null)
+            StopCoroutine(startCoroutine);
+
+        startCoroutine = StartCoroutine(StartTimerSequence());
+    }
+
+    // カード表示 → カード効果 → タイマー開始
+    private IEnumerator StartTimerSequence()
+    {
         KKCardManager kkCardManager =
             FindAnyObjectByType<KKCardManager>();
 
         if (kkCardManager != null)
         {
+            // カードが選択されていた場合だけGK側に表示
+            bool cardWasShown =
+                kkCardManager.ShowSelectedCardOnGKScreen();
+
+            // カード表示が終わるまで待つ
+            if (cardWasShown)
+            {
+                yield return new WaitForSeconds(
+                    kkCardManager.CardDisplayDuration
+                );
+            }
+        }
+
+        // 暗転カード
+        if (kkCardManager != null)
+        {
             kkCardManager.ApplyBlackoutIfSelected(limitTime);
+
+            // GK移動範囲縮小カード
+            kkCardManager.ApplyMoveAreaReductionIfSelected(
+                gkMouseBoneDrag
+            );
         }
 
         // Didaを初期状態に戻す
@@ -128,6 +167,11 @@ public class GKPositionTimer : MonoBehaviour
             slowDive.ResetDiveState();
         }
 
+        // ここから15秒のカウントダウン開始
+        remainingTime = limitTime;
+        isFinished = false;
+        isStarting = false;
+
         UpdateTimerText();
 
         // GKの操作を有効化
@@ -150,6 +194,8 @@ public class GKPositionTimer : MonoBehaviour
         }
 
         Debug.Log("GKのポーズ設定タイマー開始！");
+
+        startCoroutine = null;
     }
 
     private void Update()
@@ -171,6 +217,12 @@ public class GKPositionTimer : MonoBehaviour
             if (blackout != null)
             {
                 blackout.StopBlackout();
+            }
+
+            // GK移動範囲を通常サイズに戻す
+            if (gkMouseBoneDrag != null)
+            {
+                gkMouseBoneDrag.RestoreMoveArea();
             }
 
             // タイマーとWaitingTextを非表示

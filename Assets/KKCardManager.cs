@@ -1,6 +1,8 @@
 
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
 public class KKCardManager : MonoBehaviour
 {
@@ -9,7 +11,7 @@ public class KKCardManager : MonoBehaviour
         None,
         PointUp,
         Blackout,
-        ReverseControls
+        ShrinkMoveArea
     }
 
     [Header("カード選択画面")]
@@ -18,27 +20,48 @@ public class KKCardManager : MonoBehaviour
     [Header("カードボタン")]
     [SerializeField] private Button pointUpButton;
     [SerializeField] private Button blackoutButton;
-    [SerializeField] private Button reverseControlsButton;
+    [SerializeField] private Button shrinkMoveAreaButton;
     [SerializeField] private Button skipButton;
+
+    [Header("移動範囲縮小設定")]
+    [Range(0.1f, 1f)]
+    [SerializeField] private float moveAreaReductionRate = 0.5f;
+
+    [Header("相手側カード表示（GK画面）")]
+    [SerializeField] private GameObject cardEffectPanel;
+    [SerializeField] private Image cardImage;
+    [SerializeField] private TMP_Text cardName;
+    [SerializeField] private TMP_Text cardDescription;
+
+    [Header("カード画像")]
+    [SerializeField] private Sprite pointUpSprite;
+    [SerializeField] private Sprite blackoutSprite;
+    [SerializeField] private Sprite shrinkMoveAreaSprite;
+
+    [Header("カード表示時間")]
+    [SerializeField] private float cardDisplayDuration = 8f;
 
     [Header("1Pのカード所持数")]
     [SerializeField] private int p1PointUp = 1;
     [SerializeField] private int p1Blackout = 1;
-    [SerializeField] private int p1ReverseControls = 1;
+    [SerializeField] private int p1ShrinkMoveArea = 1;
 
     [Header("2Pのカード所持数")]
     [SerializeField] private int p2PointUp = 1;
     [SerializeField] private int p2Blackout = 1;
-    [SerializeField] private int p2ReverseControls = 1;
+    [SerializeField] private int p2ShrinkMoveArea = 1;
 
     private int currentKKPlayer;
     private CardType selectedCard = CardType.None;
     private bool selectionFinished;
 
     private CardSelectionManager coordinator;
+    private Coroutine cardEffectCoroutine;
 
     public CardType SelectedCard => selectedCard;
     public bool IsConfigured => cardRoot != null;
+    public bool HasSelectedCard => selectedCard != CardType.None;
+    public float CardDisplayDuration => cardDisplayDuration;
 
     private void Awake()
     {
@@ -48,14 +71,17 @@ public class KKCardManager : MonoBehaviour
         if (blackoutButton != null)
             blackoutButton.onClick.AddListener(SelectBlackout);
 
-        if (reverseControlsButton != null)
-            reverseControlsButton.onClick.AddListener(SelectReverseControls);
+        if (shrinkMoveAreaButton != null)
+            shrinkMoveAreaButton.onClick.AddListener(SelectShrinkMoveArea);
 
         if (skipButton != null)
             skipButton.onClick.AddListener(SkipSelection);
 
         if (cardRoot != null)
             cardRoot.SetActive(false);
+
+        if (cardEffectPanel != null)
+            cardEffectPanel.SetActive(false);
     }
 
     public void SetCoordinator(CardSelectionManager manager)
@@ -102,10 +128,10 @@ public class KKCardManager : MonoBehaviour
             UseCard(CardType.Blackout);
     }
 
-    private void SelectReverseControls()
+    private void SelectShrinkMoveArea()
     {
-        if (!selectionFinished && HasCard(CardType.ReverseControls))
-            UseCard(CardType.ReverseControls);
+        if (!selectionFinished && HasCard(CardType.ShrinkMoveArea))
+            UseCard(CardType.ShrinkMoveArea);
     }
 
     private void SkipSelection()
@@ -145,13 +171,88 @@ public class KKCardManager : MonoBehaviour
             }
             else
             {
-                Debug.LogError(
-                    "BallGKHitDetectorが見つかりません！"
-                );
+                Debug.LogError("BallGKHitDetectorが見つかりません！");
             }
         }
 
         FinishSelection();
+    }
+
+    // GK側の画面に使用カードを表示する
+    // 表示できた場合は true を返す
+    public bool ShowSelectedCardOnGKScreen()
+    {
+        if (selectedCard == CardType.None)
+            return false;
+
+        if (cardEffectPanel == null)
+        {
+            Debug.LogError("GK側カード表示パネルが設定されていません！");
+            return false;
+        }
+
+        Sprite sprite = null;
+        string displayName = "";
+        string description = "";
+
+        switch (selectedCard)
+        {
+            case CardType.PointUp:
+                sprite = pointUpSprite;
+                displayName = "Point Up";
+                description = "シュート成功時の得点がアップ！";
+                break;
+
+            case CardType.Blackout:
+                sprite = blackoutSprite;
+                displayName = "Blackout";
+                description = "一定時間、GK側の画面が暗転する！";
+                break;
+
+            case CardType.ShrinkMoveArea:
+                sprite = shrinkMoveAreaSprite;
+                displayName = "移動範囲縮小";
+                description = "GKの移動範囲が50%に縮小！";
+                break;
+
+            default:
+                return false;
+        }
+
+        if (cardImage != null)
+        {
+            cardImage.sprite = sprite;
+            cardImage.enabled = sprite != null;
+        }
+
+        if (cardName != null)
+            cardName.text = displayName;
+
+        if (cardDescription != null)
+            cardDescription.text = description;
+
+        cardEffectPanel.SetActive(true);
+
+        if (cardEffectCoroutine != null)
+            StopCoroutine(cardEffectCoroutine);
+
+        cardEffectCoroutine =
+            StartCoroutine(HideCardEffectAfterSeconds());
+
+        Debug.Log("表示カード：" + displayName);
+        Debug.Log("カード説明：" + description);
+
+        return true;
+    }
+
+    private IEnumerator HideCardEffectAfterSeconds()
+    {
+        yield return new WaitForSeconds(cardDisplayDuration);
+
+        if (cardEffectPanel != null)
+            cardEffectPanel.SetActive(false);
+
+        cardEffectCoroutine = null;
     }
 
     // 暗転カードが選択されている場合に暗転を開始
@@ -171,14 +272,41 @@ public class KKCardManager : MonoBehaviour
 
         if (effect != null)
         {
-            // 2秒後に暗転し、タイマー終了まで維持
             effect.PlayBlackout(2f, timerDuration - 2f);
-
             Debug.Log("暗転カードを発動しました！");
         }
         else
         {
             Debug.LogError("BlackoutEffectが見つかりません！");
+        }
+    }
+
+    // 移動範囲縮小カード
+    public void ApplyMoveAreaReductionIfSelected(GKMouseBoneDrag gkDrag)
+    {
+        if (selectedCard != CardType.ShrinkMoveArea)
+            return;
+
+        if (gkDrag == null)
+        {
+            Debug.LogError("GKMouseBoneDragが設定されていません！");
+            return;
+        }
+
+        gkDrag.SetMoveAreaScale(moveAreaReductionRate);
+        Debug.Log("移動範囲縮小カードを発動しました！");
+    }
+
+    // GKタイマー終了時に移動範囲を元に戻す
+    public void RestoreMoveArea()
+    {
+        GKMouseBoneDrag gkDrag =
+            FindAnyObjectByType<GKMouseBoneDrag>();
+
+        if (gkDrag != null)
+        {
+            gkDrag.RestoreMoveArea();
+            Debug.Log("GKの移動範囲を元に戻しました！");
         }
     }
 
@@ -190,9 +318,7 @@ public class KKCardManager : MonoBehaviour
         selectionFinished = true;
 
         if (selectedCard != CardType.None)
-        {
             ChangeCardCount(selectedCard, -1);
-        }
 
         UpdateButtonStates();
 
@@ -204,9 +330,7 @@ public class KKCardManager : MonoBehaviour
         }
         else
         {
-            Debug.LogError(
-                "CardSelectionManagerが設定されていません！"
-            );
+            Debug.LogError("CardSelectionManagerが設定されていません！");
         }
     }
 
@@ -226,8 +350,8 @@ public class KKCardManager : MonoBehaviour
             if (card == CardType.Blackout)
                 return p1Blackout > 0;
 
-            if (card == CardType.ReverseControls)
-                return p1ReverseControls > 0;
+            if (card == CardType.ShrinkMoveArea)
+                return p1ShrinkMoveArea > 0;
         }
 
         if (currentKKPlayer == 2)
@@ -238,8 +362,8 @@ public class KKCardManager : MonoBehaviour
             if (card == CardType.Blackout)
                 return p2Blackout > 0;
 
-            if (card == CardType.ReverseControls)
-                return p2ReverseControls > 0;
+            if (card == CardType.ShrinkMoveArea)
+                return p2ShrinkMoveArea > 0;
         }
 
         return false;
@@ -255,8 +379,8 @@ public class KKCardManager : MonoBehaviour
             if (card == CardType.Blackout)
                 p1Blackout += amount;
 
-            if (card == CardType.ReverseControls)
-                p1ReverseControls += amount;
+            if (card == CardType.ShrinkMoveArea)
+                p1ShrinkMoveArea += amount;
         }
         else if (currentKKPlayer == 2)
         {
@@ -266,8 +390,8 @@ public class KKCardManager : MonoBehaviour
             if (card == CardType.Blackout)
                 p2Blackout += amount;
 
-            if (card == CardType.ReverseControls)
-                p2ReverseControls += amount;
+            if (card == CardType.ShrinkMoveArea)
+                p2ShrinkMoveArea += amount;
         }
 
         UpdateButtonStates();
@@ -278,16 +402,22 @@ public class KKCardManager : MonoBehaviour
         bool canSelect = !selectionFinished;
 
         if (pointUpButton != null)
+        {
             pointUpButton.interactable =
                 canSelect && HasCard(CardType.PointUp);
+        }
 
         if (blackoutButton != null)
+        {
             blackoutButton.interactable =
                 canSelect && HasCard(CardType.Blackout);
+        }
 
-        if (reverseControlsButton != null)
-            reverseControlsButton.interactable =
-                canSelect && HasCard(CardType.ReverseControls);
+        if (shrinkMoveAreaButton != null)
+        {
+            shrinkMoveAreaButton.interactable =
+                canSelect && HasCard(CardType.ShrinkMoveArea);
+        }
 
         if (skipButton != null)
             skipButton.interactable = canSelect;
