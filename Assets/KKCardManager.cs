@@ -38,7 +38,6 @@ public class KKCardManager : MonoBehaviour
     private CardSelectionManager coordinator;
 
     public CardType SelectedCard => selectedCard;
-
     public bool IsConfigured => cardRoot != null;
 
     private void Awake()
@@ -153,6 +152,34 @@ public class KKCardManager : MonoBehaviour
         }
 
         FinishSelection();
+    }
+
+    // 暗転カードが選択されている場合に暗転を開始
+    public void ApplyBlackoutIfSelected(float timerDuration)
+    {
+        if (selectedCard != CardType.Blackout)
+            return;
+
+        if (timerDuration <= 2f)
+        {
+            Debug.LogWarning("タイマーが2秒以下なので暗転しません。");
+            return;
+        }
+
+        BlackoutEffect effect =
+            FindAnyObjectByType<BlackoutEffect>();
+
+        if (effect != null)
+        {
+            // 2秒後に暗転し、タイマー終了まで維持
+            effect.PlayBlackout(2f, timerDuration - 2f);
+
+            Debug.Log("暗転カードを発動しました！");
+        }
+        else
+        {
+            Debug.LogError("BlackoutEffectが見つかりません！");
+        }
     }
 
     private void FinishSelection()

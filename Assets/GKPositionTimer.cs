@@ -35,11 +35,9 @@ public class GKPositionTimer : MonoBehaviour
 
     private void Awake()
     {
-        // ゲーム開始時はタイマーとWaitingTextを非表示
         HideTimer();
     }
 
-    // タイマーとWaitingTextを非表示
     private void HideTimer()
     {
         foreach (var c in timerCanvases)
@@ -51,7 +49,6 @@ public class GKPositionTimer : MonoBehaviour
         HideWaitingMessage();
     }
 
-    // タイマーを表示
     private void ShowTimer()
     {
         foreach (var c in timerCanvases)
@@ -61,7 +58,6 @@ public class GKPositionTimer : MonoBehaviour
         }
     }
 
-    // WaitingTextを表示
     public void ShowWaitingMessage()
     {
         foreach (var w in waitingObjects)
@@ -71,7 +67,6 @@ public class GKPositionTimer : MonoBehaviour
         }
     }
 
-    // WaitingTextを非表示
     public void HideWaitingMessage()
     {
         foreach (var w in waitingObjects)
@@ -81,7 +76,6 @@ public class GKPositionTimer : MonoBehaviour
         }
     }
 
-    // エイム消しカードの予約設定
     public void SetAimHidePending(bool pending)
     {
         aimHidePending = pending;
@@ -93,9 +87,17 @@ public class GKPositionTimer : MonoBehaviour
         remainingTime = limitTime;
         isFinished = false;
 
-        // タイマーとWaitingTextを表示
         ShowTimer();
         ShowWaitingMessage();
+
+        // KKの暗転カードを確認
+        KKCardManager kkCardManager =
+            FindAnyObjectByType<KKCardManager>();
+
+        if (kkCardManager != null)
+        {
+            kkCardManager.ApplyBlackoutIfSelected(limitTime);
+        }
 
         // Didaを初期状態に戻す
         if (poseSave != null)
@@ -162,6 +164,15 @@ public class GKPositionTimer : MonoBehaviour
             remainingTime = 0f;
             isFinished = true;
 
+            // 暗転を解除
+            BlackoutEffect blackout =
+                FindAnyObjectByType<BlackoutEffect>();
+
+            if (blackout != null)
+            {
+                blackout.StopBlackout();
+            }
+
             // タイマーとWaitingTextを非表示
             HideTimer();
 
@@ -192,7 +203,6 @@ public class GKPositionTimer : MonoBehaviour
             {
                 shooter.SetShooterControl(true);
 
-                // エイム消しカードが選択されていた場合
                 if (aimHidePending)
                 {
                     shooter.SetAimRingVisible(false);
@@ -207,7 +217,6 @@ public class GKPositionTimer : MonoBehaviour
         }
     }
 
-    // 既存の即時コピー機能
     public void ApplyKickerPose()
     {
         if (poseSave == null || kickerPoseSave == null)
@@ -221,7 +230,6 @@ public class GKPositionTimer : MonoBehaviour
         Debug.Log("KKdidaにポーズを即時反映しました！");
     }
 
-    // 指定時間をかけてKKdidaにポーズを反映
     public void ApplyKickerPoseSmooth(float duration)
     {
         if (poseSave == null || kickerPoseSave == null)

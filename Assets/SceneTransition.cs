@@ -164,10 +164,10 @@ public class SceneTransition : MonoBehaviour
                 kkCamera.targetDisplay;
         }
 
-        if (cursorLock != null)
-        {
-            cursorLock.Lock(gkCamera.targetDisplay);
-        }
+        //if (cursorLock != null)
+        //{
+        //    cursorLock.Lock(gkCamera.targetDisplay);//カーソル片側displayに固定するやつ
+        //}
 
         Debug.Log(
             "KKカメラ Display " +
