@@ -1751,8 +1751,12 @@ MonoBehaviour:
   allowShooting: 1
   loadSavedAimOnStart: 0
   saveAimWithEnter: 1
+  shooterKick: {fileID: 0}
+  gkPoseOnSpace: {fileID: 0}
+  cameraRig: {fileID: 0}
+  ballHold: {fileID: 0}
+  releaseDelay: 0.4
   sceneTransition: {fileID: 1656497318}
-  blackoutFreezeController: {fileID: 0}
 --- !u!4 &181203787
 Transform:
   m_ObjectHideFlags: 0
@@ -3260,8 +3264,24 @@ MonoBehaviour:
   rotationSensitivity: 0.7
   smoothSpeed: 15
   shoulderBlueLimit: 35
-  bendSideLimit: 20
+  bendSideLimit: 30
   thighSideLimit: 45
+  armShoulderLimit: 90
+  armShoulderDownLimit: 10
+  armElbowLimit: 140
+  legThighRotationLimit: 75
+  legKneeRotationLimit: 120
+  ikPointClickDistance: 35
+  ikDragSensitivity: 1
+  ikTargetSmoothSpeed: 12
+  ikArmLengthMargin: 0.02
+  movementRoot: {fileID: 0}
+  moveHandleRadiusPixels: 38
+  moveHandleClickDistance: 18
+  moveHandleLineWidth: 0.012
+  moveHandleColor: {r: 0, g: 1, b: 1, a: 1}
+  moveHandleHeightOffset: 0.2
+  moveHandleForwardOffset: 0.2
 --- !u!1 &471099752
 GameObject:
   m_ObjectHideFlags: 0
@@ -9849,7 +9869,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ShooterKick
   animator: {fileID: 1238490895}
-  cameraRig: {fileID: 786441255}
 --- !u!95 &1238490895
 Animator:
   serializedVersion: 7
@@ -12960,6 +12979,8 @@ MonoBehaviour:
   gkCamera: {fileID: 1169024032}
   kkSideCanvas: {fileID: 1147312941}
   gkSideCanvas: {fileID: 1006468204}
+  gkCardCanvas: {fileID: 0}
+  gkCardManager: {fileID: 0}
   transitionDelay: 10
   timerStartDelay: 0.5
   resultSceneDelay: 5
