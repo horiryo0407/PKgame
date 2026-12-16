@@ -93,7 +93,6 @@ public class GKPositionTimer : MonoBehaviour
 
         isStarting = true;
 
-        // タイマー表示を先に出す
         ShowTimer();
         ShowWaitingMessage();
 
@@ -106,33 +105,72 @@ public class GKPositionTimer : MonoBehaviour
         startCoroutine = StartCoroutine(StartTimerSequence());
     }
 
-    // カード表示 → カード効果 → タイマー開始
+    // カード表示 → カード効果 → ポーズリセット → タイマー開始
     private IEnumerator StartTimerSequence()
     {
         KKCardManager kkCardManager =
             FindAnyObjectByType<KKCardManager>();
 
+        GKCardManager gkCardManager =
+            FindAnyObjectByType<GKCardManager>();
+
+        // KKが選んだカードをGK画面に表示
+        bool kkCardShown = false;
+
         if (kkCardManager != null)
         {
-            // カードが選択されていた場合だけGK側に表示
-            bool cardWasShown =
+            kkCardShown =
                 kkCardManager.ShowSelectedCardOnGKScreen();
-
-            // カード表示が終わるまで待つ
-            if (cardWasShown)
-            {
-                yield return new WaitForSeconds(
-                    kkCardManager.CardDisplayDuration
-                );
-            }
         }
 
-        // 暗転カード
+        // GKが選んだカードをKK画面に表示
+        bool gkCardShown = false;
+
+        if (gkCardManager != null)
+        {
+            gkCardShown =
+                gkCardManager.ShowSelectedCardOnKKScreen();
+        }
+
+        // 表示されたカードのうち長い方の時間だけ待つ
+        float waitTime = 0f;
+
+        if (kkCardShown && kkCardManager != null)
+        {
+            waitTime = Mathf.Max(
+                waitTime,
+                kkCardManager.CardDisplayDuration
+            );
+        }
+
+        if (gkCardShown && gkCardManager != null)
+        {
+            waitTime = Mathf.Max(
+                waitTime,
+                gkCardManager.CardDisplayDuration
+            );
+        }
+
+        if (waitTime > 0f)
+        {
+            Debug.Log("カード表示中：" + waitTime + "秒");
+            yield return new WaitForSeconds(waitTime);
+        }
+
+        // 両方のカード表示を終了
+        if (kkCardManager != null)
+            kkCardManager.HideSelectedCardOnGKScreen();
+
+        if (gkCardManager != null)
+            gkCardManager.HideSelectedCardOnKKScreen();
+
+        Debug.Log("カード表示終了！");
+
+        // KKの暗転カード
         if (kkCardManager != null)
         {
             kkCardManager.ApplyBlackoutIfSelected(limitTime);
 
-            // GK移動範囲縮小カード
             kkCardManager.ApplyMoveAreaReductionIfSelected(
                 gkMouseBoneDrag
             );
@@ -163,9 +201,7 @@ public class GKPositionTimer : MonoBehaviour
             FindAnyObjectByType<GKSlowDive>();
 
         if (slowDive != null)
-        {
             slowDive.ResetDiveState();
-        }
 
         // ここから15秒のカウントダウン開始
         remainingTime = limitTime;
@@ -174,7 +210,6 @@ public class GKPositionTimer : MonoBehaviour
 
         UpdateTimerText();
 
-        // GKの操作を有効化
         if (gkMouseBoneDrag != null)
         {
             gkMouseBoneDrag.SetEditing(true);
@@ -189,9 +224,7 @@ public class GKPositionTimer : MonoBehaviour
             FindAnyObjectByType<BallShooter>();
 
         if (shooter != null)
-        {
             shooter.SetShooterControl(false);
-        }
 
         Debug.Log("GKのポーズ設定タイマー開始！");
 
@@ -215,15 +248,11 @@ public class GKPositionTimer : MonoBehaviour
                 FindAnyObjectByType<BlackoutEffect>();
 
             if (blackout != null)
-            {
                 blackout.StopBlackout();
-            }
 
             // GK移動範囲を通常サイズに戻す
             if (gkMouseBoneDrag != null)
-            {
                 gkMouseBoneDrag.RestoreMoveArea();
-            }
 
             // タイマーとWaitingTextを非表示
             HideTimer();
@@ -243,9 +272,7 @@ public class GKPositionTimer : MonoBehaviour
 
             // GK操作を終了
             if (gkMouseBoneDrag != null)
-            {
                 gkMouseBoneDrag.SetEditing(false);
-            }
 
             // キッカー操作を開始
             BallShooter shooter =
@@ -256,9 +283,7 @@ public class GKPositionTimer : MonoBehaviour
                 shooter.SetShooterControl(true);
 
                 if (aimHidePending)
-                {
                     shooter.SetAimRingVisible(false);
-                }
             }
 
             Debug.Log("GKのポーズ保存完了！キッカー操作開始！");

@@ -178,8 +178,7 @@ public class KKCardManager : MonoBehaviour
         FinishSelection();
     }
 
-    // GK側の画面に使用カードを表示する
-    // 表示できた場合は true を返す
+    // GK側の画面に使用カードを表示
     public bool ShowSelectedCardOnGKScreen()
     {
         if (selectedCard == CardType.None)
@@ -253,6 +252,19 @@ public class KKCardManager : MonoBehaviour
             cardEffectPanel.SetActive(false);
 
         cardEffectCoroutine = null;
+    }
+
+    // GK画面のカード表示を終了
+    public void HideSelectedCardOnGKScreen()
+    {
+        if (cardEffectPanel != null)
+            cardEffectPanel.SetActive(false);
+
+        if (cardEffectCoroutine != null)
+        {
+            StopCoroutine(cardEffectCoroutine);
+            cardEffectCoroutine = null;
+        }
     }
 
     // 暗転カードが選択されている場合に暗転を開始
@@ -397,29 +409,46 @@ public class KKCardManager : MonoBehaviour
         UpdateButtonStates();
     }
 
+
     private void UpdateButtonStates()
     {
         bool canSelect = !selectionFinished;
 
-        if (pointUpButton != null)
-        {
-            pointUpButton.interactable =
-                canSelect && HasCard(CardType.PointUp);
-        }
+        UpdateCardButton(
+            pointUpButton,
+            canSelect && HasCard(CardType.PointUp)
+        );
 
-        if (blackoutButton != null)
-        {
-            blackoutButton.interactable =
-                canSelect && HasCard(CardType.Blackout);
-        }
+        UpdateCardButton(
+            blackoutButton,
+            canSelect && HasCard(CardType.Blackout)
+        );
 
-        if (shrinkMoveAreaButton != null)
-        {
-            shrinkMoveAreaButton.interactable =
-                canSelect && HasCard(CardType.ShrinkMoveArea);
-        }
+        UpdateCardButton(
+            shrinkMoveAreaButton,
+            canSelect && HasCard(CardType.ShrinkMoveArea)
+        );
 
         if (skipButton != null)
             skipButton.interactable = canSelect;
     }
+
+    // カードの使用可否と画像の透明度を変更
+    private void UpdateCardButton(Button button, bool canUse)
+    {
+        if (button == null)
+            return;
+
+        button.interactable = canUse;
+
+        Image image = button.GetComponent<Image>();
+
+        if (image != null)
+        {
+            Color color = image.color;
+            color.a = canUse ? 1f : 0.35f;
+            image.color = color;
+        }
+    }
+
 }

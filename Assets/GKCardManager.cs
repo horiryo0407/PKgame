@@ -1,6 +1,7 @@
 
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
 public class GKCardManager : MonoBehaviour
 {
@@ -38,6 +39,19 @@ public class GKCardManager : MonoBehaviour
     [SerializeField] private int p2Nullify = 1;
     [SerializeField] private int p2AimHide = 1;
 
+    [Header("KK側のカード表示")]
+    [SerializeField] private GameObject opponentCardPanel;
+    [SerializeField] private TMP_Text opponentUseText;
+    [SerializeField] private Image opponentCardImage;
+
+    [Header("GKカード画像")]
+    [SerializeField] private Sprite pointDownSprite;
+    [SerializeField] private Sprite nullifySprite;
+    [SerializeField] private Sprite aimHideSprite;
+
+    [Header("カード表示時間")]
+    [SerializeField] private float cardDisplayDuration = 8f;
+
     private int currentGKPlayer;
     private CardType selectedCard = CardType.None;
     private bool selectionFinished = false;
@@ -45,6 +59,8 @@ public class GKCardManager : MonoBehaviour
     private CardSelectionManager coordinator;
 
     public CardType SelectedCard => selectedCard;
+
+    public float CardDisplayDuration => cardDisplayDuration;
 
     public bool IsConfigured =>
         cardRoot != null && gkTimer != null;
@@ -65,6 +81,9 @@ public class GKCardManager : MonoBehaviour
 
         if (cardRoot != null)
             cardRoot.SetActive(false);
+
+        if (opponentCardPanel != null)
+            opponentCardPanel.SetActive(false);
     }
 
     public void SetCoordinator(CardSelectionManager manager)
@@ -99,8 +118,6 @@ public class GKCardManager : MonoBehaviour
         gkTimer.SetAimHidePending(false);
 
         UpdateButtonStates();
-
-        //gkTimer.ShowWaitingMessage();
 
         cardRoot.SetActive(true);
 
@@ -168,12 +185,10 @@ public class GKCardManager : MonoBehaviour
 
         selectionFinished = true;
 
-        // エイム消しはタイマー終了まで予約
         gkTimer.SetAimHidePending(
             selectedCard == CardType.AimHide
         );
 
-        // 選択したカードの効果を設定
         switch (selectedCard)
         {
             case CardType.PointDown:
@@ -195,13 +210,9 @@ public class GKCardManager : MonoBehaviour
                 break;
         }
 
-        // 選択したカードだけ消費
         if (selectedCard != CardType.None)
-        {
             ChangeCardCount(selectedCard, -1);
-        }
 
-        // 自分の選択が終わったので操作を無効化
         UpdateButtonStates();
 
         Debug.Log("GK側のカード選択が完了しました！");
@@ -218,7 +229,62 @@ public class GKCardManager : MonoBehaviour
         }
     }
 
-    // 両者の選択が終わった後に呼ばれる
+    // KK画面にGKの使用カードを表示
+    public bool ShowSelectedCardOnKKScreen()
+    {
+        if (selectedCard == CardType.None)
+            return false;
+
+        if (opponentCardPanel == null ||
+            opponentUseText == null ||
+            opponentCardImage == null)
+        {
+            Debug.LogError("GKカード表示の設定が不足しています！");
+            return false;
+        }
+
+        Sprite sprite = null;
+
+        switch (selectedCard)
+        {
+            case CardType.PointDown:
+                sprite = pointDownSprite;
+                break;
+
+            case CardType.Nullify:
+                sprite = nullifySprite;
+                break;
+
+            case CardType.AimHide:
+                sprite = aimHideSprite;
+                break;
+        }
+
+        if (sprite == null)
+        {
+            Debug.LogError("GKカードの画像が設定されていません！");
+            return false;
+        }
+
+        opponentUseText.text = "相手がカードを使用した！";
+
+        opponentCardImage.sprite = sprite;
+        opponentCardImage.enabled = true;
+
+        opponentCardPanel.SetActive(true);
+
+        Debug.Log("KK画面にGKの使用カードを表示しました！");
+
+        return true;
+    }
+
+    // KK画面のカード表示を終了
+    public void HideSelectedCardOnKKScreen()
+    {
+        if (opponentCardPanel != null)
+            opponentCardPanel.SetActive(false);
+    }
+
     public void HideSelection()
     {
         if (cardRoot != null)
@@ -282,23 +348,46 @@ public class GKCardManager : MonoBehaviour
         UpdateButtonStates();
     }
 
+
     private void UpdateButtonStates()
     {
         bool canSelect = !selectionFinished;
 
-        if (pointDownButton != null)
-            pointDownButton.interactable =
-                canSelect && HasCard(CardType.PointDown);
+        UpdateCardButton(
+            pointDownButton,
+            canSelect && HasCard(CardType.PointDown)
+        );
 
-        if (MukoukaButton != null)
-            MukoukaButton.interactable =
-                canSelect && HasCard(CardType.Nullify);
+        UpdateCardButton(
+            MukoukaButton,
+            canSelect && HasCard(CardType.Nullify)
+        );
 
-        if (aimHideButton != null)
-            aimHideButton.interactable =
-                canSelect && HasCard(CardType.AimHide);
+        UpdateCardButton(
+            aimHideButton,
+            canSelect && HasCard(CardType.AimHide)
+        );
 
         if (skipButton != null)
             skipButton.interactable = canSelect;
     }
+
+    // カードの使用可否と画像の透明度を変更
+    private void UpdateCardButton(Button button, bool canUse)
+    {
+        if (button == null)
+            return;
+
+        button.interactable = canUse;
+
+        Image image = button.GetComponent<Image>();
+
+        if (image != null)
+        {
+            Color color = image.color;
+            color.a = canUse ? 1f : 0.35f;
+            image.color = color;
+        }
+    }
+
 }
