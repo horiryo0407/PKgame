@@ -1305,7 +1305,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1661288471}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f3aa7fcdf32eb7e4e81f0e52b79b2cbe, type: 3}
   m_Name: 
@@ -7858,6 +7858,44 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 963698738}
   m_CullTransparentMesh: 1
+--- !u!114 &984586782
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1661288471}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22da6b2b2fe572141b7a3372bd52d5ec, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GKDirectJointControl
+  enableEditing: 1
+  targetCamera: {fileID: 1169024032}
+  pointClickDistance: 25
+  pointDepthOffset: 0.05
+  pointSizePixels: 18
+  rotationSensitivity: 0.7
+  smoothSpeed: 15
+  shoulderBlueLimit: 45
+  bendSideLimit: 30
+  thighSideLimit: 45
+  armShoulderLimit: 90
+  armShoulderDownLimit: 10
+  armElbowLimit: 140
+  legThighRotationLimit: 75
+  legKneeRotationLimit: 120
+  ikPointClickDistance: 35
+  ikDragSensitivity: 1
+  ikTargetSmoothSpeed: 12
+  ikArmLengthMargin: 0.02
+  movementRoot: {fileID: 0}
+  moveHandleRadiusPixels: 38
+  moveHandleClickDistance: 18
+  moveHandleLineWidth: 0.012
+  moveHandleColor: {r: 0, g: 1, b: 1, a: 1}
+  moveHandleHeightOffset: 0.2
+  moveHandleForwardOffset: 0.2
 --- !u!1 &986010506
 GameObject:
   m_ObjectHideFlags: 0
@@ -17000,6 +17038,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: eed95865760703240b7526acd27f1db2, type: 3}
       insertIndex: -1
       addedObject: {fileID: 130682460}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: eed95865760703240b7526acd27f1db2, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 984586782}
     - targetCorrespondingSourceObject: {fileID: 2495864193595608362, guid: eed95865760703240b7526acd27f1db2, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1466999511}
