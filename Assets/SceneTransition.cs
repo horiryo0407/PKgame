@@ -18,11 +18,14 @@ public class SceneTransition : MonoBehaviour
     [Header("キーパー側のUI表示")]
     [SerializeField] private Canvas gkSideCanvas;
 
-    [Header("カード選択画面")]
+    [Header("GK側カード選択画面")]
     [SerializeField] private Canvas gkCardCanvas;
 
-    [Header("GKカード管理")]
-    [SerializeField] private GKCardManager gkCardManager;
+    [Header("KK側カード選択画面")]
+    [SerializeField] private Canvas kkCardCanvas;
+
+    [Header("カード選択管理")]
+    [SerializeField] private CardSelectionManager cardSelectionManager;
 
     [Header("シュート後の待ち時間")]
     [SerializeField] private float transitionDelay = 2f;
@@ -76,10 +79,10 @@ public class SceneTransition : MonoBehaviour
                 FindAnyObjectByType<ShooterCameraRig>();
         }
 
-        if (gkCardManager == null)
+        if (cardSelectionManager == null)
         {
-            gkCardManager =
-                FindAnyObjectByType<GKCardManager>();
+            cardSelectionManager =
+                FindAnyObjectByType<CardSelectionManager>();
         }
 
         ApplyTurnSettings();
@@ -147,17 +150,24 @@ public class SceneTransition : MonoBehaviour
                 gkCamera.targetDisplay;
         }
 
-        // カード選択画面をGK側のDisplayに設定
+        // GKカード画面をGK側Displayに設定
         if (gkCardCanvas != null)
         {
             gkCardCanvas.targetDisplay =
                 gkCamera.targetDisplay;
         }
 
-        if (cursorLock != null)
+        // KKカード画面をKK側Displayに設定
+        if (kkCardCanvas != null)
         {
-            cursorLock.Lock(gkCamera.targetDisplay);
+            kkCardCanvas.targetDisplay =
+                kkCamera.targetDisplay;
         }
+
+        //if (cursorLock != null)
+        //{
+        //    cursorLock.Lock(gkCamera.targetDisplay);//カーソル片側displayに固定するやつ
+        //}
 
         Debug.Log(
             "KKカメラ Display " +
@@ -212,39 +222,43 @@ public class SceneTransition : MonoBehaviour
         );
     }
 
-    // GKのカード選択を開始
+    // 攻撃側・守備側のカード選択を同時に開始
     private void BeginGKCardSelection()
     {
-        if (gkCardManager == null)
+        if (cardSelectionManager == null)
         {
-            gkCardManager =
-                FindAnyObjectByType<GKCardManager>();
+            cardSelectionManager =
+                FindAnyObjectByType<CardSelectionManager>();
         }
 
-        if (gkCardManager != null)
-        {
-            // currentPlayerはキッカーなので、GKは反対のプレイヤー
-            int gkPlayerNumber =
-                currentPlayer == 0 ? 2 : 1;
-
-            gkCardManager.BeginSelection(
-                gkPlayerNumber
-            );
-
-            Debug.Log(
-                "プレイヤー" + gkPlayerNumber +
-                "のGKカード選択を開始しました！"
-            );
-        }
-        else
+        if (cardSelectionManager == null)
         {
             Debug.LogError(
-                "GKCardManagerが見つかりません！" +
-                "通常のGKタイマーを開始します。"
+                "CardSelectionManagerが見つかりません！"
             );
 
             StartGKTimer();
+            return;
         }
+
+        // 現在のキッカー
+        int kickerPlayerNumber =
+            currentPlayer == 0 ? 1 : 2;
+
+        // 現在のGK
+        int gkPlayerNumber =
+            currentPlayer == 0 ? 2 : 1;
+
+        cardSelectionManager.BeginBothSelections(
+            kickerPlayerNumber,
+            gkPlayerNumber
+        );
+
+        Debug.Log(
+            "攻撃側P" + kickerPlayerNumber +
+            "・守備側P" + gkPlayerNumber +
+            "のカード選択を同時開始しました！"
+        );
     }
 
     // GKタイマーを開始（カード管理が見つからない場合の予備）
@@ -455,7 +469,7 @@ public class SceneTransition : MonoBehaviour
             timerStartDelay
         );
 
-        // 次のGKのカード選択を開始
+        // 次のターンのカード選択を同時に開始
         BeginGKCardSelection();
 
         isTransitioning = false;

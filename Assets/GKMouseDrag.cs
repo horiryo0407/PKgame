@@ -1,3 +1,4 @@
+
 using UnityEngine;
 using UnityEngine.InputSystem;
 using System.Collections.Generic;
@@ -86,6 +87,10 @@ public class GKMouseBoneDrag : MonoBehaviour
     // GKの前後位置を固定するためのZ座標
     private float moveAreaLocalZ;
 
+    // KK妨害カードで変更する前の通常の移動範囲
+    private Vector3 originalMoveAreaSize;
+    private bool hasOriginalMoveAreaSize;
+
     private bool draggingMoveArrow;
     private GKBoneHandle moveGizmoHandle;
 
@@ -170,6 +175,13 @@ public class GKMouseBoneDrag : MonoBehaviour
                 .InverseTransformPoint(playerRoot.position).z;
         }
 
+        // KKカードで変更する前の通常の移動範囲を保存
+        if (moveAreaCollider != null)
+        {
+            originalMoveAreaSize = moveAreaCollider.size;
+            hasOriginalMoveAreaSize = true;
+        }
+
         // Inspectorの設定に合わせて操作状態を反映
         SetEditing(enableEditing);
     }
@@ -237,7 +249,7 @@ public class GKMouseBoneDrag : MonoBehaviour
             foreach (Transform child in allChildren)
             {
                 if (child.name.ToLowerInvariant() == "hip")
-                            {
+                {
                     wholeBodyPivot = child;
                     break;
                 }
@@ -743,6 +755,8 @@ public class GKMouseBoneDrag : MonoBehaviour
     // リング・移動ハンドルの選択
     // ------------------------------
 
+
+
     void TrySelect(Vector2 mousePosition)
     {
         selectedRing = null;
@@ -750,19 +764,16 @@ public class GKMouseBoneDrag : MonoBehaviour
         draggingMoveArrow = false;
         draggingWholeBodyRotation = false;
 
-        // 移動矢印をクリックしたか確認
+        // ① 横・縦の移動矢印を最優先で判定
         if (moveGizmoVisible)
         {
-            float nearestArrowDistance =
-                moveArrowClickDistance;
-
+            float nearestArrowDistance = moveArrowClickDistance;
             MoveArrow nearestArrow = null;
 
             foreach (MoveArrow arrow in moveArrows)
             {
                 float distance =
-                    GetMoveArrowScreenDistance(
-                        arrow, mousePosition);
+                    GetMoveArrowScreenDistance(arrow, mousePosition);
 
                 if (distance < nearestArrowDistance)
                 {
@@ -773,11 +784,10 @@ public class GKMouseBoneDrag : MonoBehaviour
 
             if (nearestArrow != null)
             {
-                selectedMoveScreenAxis =
-                    nearestArrow.screenAxis;
+                selectedMoveScreenAxis = nearestArrow.screenAxis;
 
-                // 移動方向をGKMoveAreaの左右・上下方向に固定する
-                Transform areaTransform = moveAreaCollider != null
+                Transform areaTransform =
+                    moveAreaCollider != null
                     ? moveAreaCollider.transform
                     : transform;
 
@@ -792,18 +802,47 @@ public class GKMouseBoneDrag : MonoBehaviour
             }
         }
 
-        // プレイヤー全体の回転リングを先に判定
+        // ② 関節リングを判定
+        float nearestDistance = clickDistance;
+
+        foreach (RotationRing ring in rings)
+        {
+            if (ring.bone == null ||
+                ring.line == null ||
+                !ring.line.enabled)
+            {
+                continue;
+            }
+
+            float distance =
+                GetRingScreenDistance(ring, mousePosition);
+
+            if (distance < nearestDistance)
+            {
+                nearestDistance = distance;
+                selectedRing = ring;
+            }
+        }
+
+        if (selectedRing != null)
+        {
+            BeginRingDrag(mousePosition);
+            return;
+        }
+
+        // ③ 全身回転リングを判定
         float wholeBodyDistance =
             GetWholeBodyRingScreenDistance(mousePosition);
 
         if (wholeBodyDistance <= wholeBodyRingClickDistance)
         {
             BeginWholeBodyRotation(mousePosition);
+
             if (draggingWholeBodyRotation)
                 return;
         }
 
-        // 先にhipなどの移動ハンドルを探す
+        // ④ 移動用ハンドルを判定
         Ray ray =
             targetCamera.ScreenPointToRay(mousePosition);
 
@@ -838,38 +877,11 @@ public class GKMouseBoneDrag : MonoBehaviour
                 SetMoveArrowRenderers(true);
                 UpdateMoveArrowPositions();
 
-                Debug.Log(
-                    "GK移動矢印を表示しました: " + handle.name);
-
                 return;
             }
         }
-
-        // 回転リングを探す
-        float nearestDistance = clickDistance;
-
-        foreach (RotationRing ring in rings)
-        {
-            if (ring.bone == null || ring.line == null)
-            {
-                continue;
-            }
-
-            float distance =
-                GetRingScreenDistance(ring, mousePosition);
-
-            if (distance < nearestDistance)
-            {
-                nearestDistance = distance;
-                selectedRing = ring;
-            }
-        }
-
-        if (selectedRing != null)
-        {
-            BeginRingDrag(mousePosition);
-        }
     }
+
 
     // ------------------------------
     // ドラッグ開始
@@ -1238,6 +1250,78 @@ public class GKMouseBoneDrag : MonoBehaviour
         previousMousePosition = mousePosition;
 
         UpdateMoveArrowPositions();
+    }
+
+    // ------------------------------
+    // KK妨害カード：GK移動範囲の縮小・復元
+    // ------------------------------
+
+    public void SetMoveAreaScale(float scale)
+    {
+        if (moveAreaCollider == null)
+        {
+            Debug.LogError("GKMoveAreaのBoxColliderが設定されていません！");
+            return;
+        }
+
+        if (!hasOriginalMoveAreaSize)
+        {
+            originalMoveAreaSize = moveAreaCollider.size;
+            hasOriginalMoveAreaSize = true;
+        }
+
+        // 0.1～1.0の範囲に制限
+        scale = Mathf.Clamp(scale, 0.1f, 1f);
+
+        // 通常サイズを基準に左右・上下を縮小
+        Vector3 newSize = originalMoveAreaSize;
+        newSize.x *= scale;
+        newSize.y *= scale;
+
+        moveAreaCollider.size = newSize;
+
+        // 縮小後の範囲外にGKがいる場合は、新しい範囲内に収める
+        if (playerRoot != null)
+        {
+            Transform areaTransform = moveAreaCollider.transform;
+            Vector3 localPosition =
+                areaTransform.InverseTransformPoint(playerRoot.position);
+
+            Vector3 center = moveAreaCollider.center;
+            Vector3 halfSize = newSize * 0.5f;
+
+            localPosition.x = Mathf.Clamp(
+                localPosition.x,
+                center.x - halfSize.x,
+                center.x + halfSize.x);
+
+            localPosition.y = Mathf.Clamp(
+                localPosition.y,
+                center.y - halfSize.y,
+                center.y + halfSize.y);
+
+            // 前後位置は従来どおり固定
+            localPosition.z = moveAreaLocalZ;
+
+            playerRoot.position =
+                areaTransform.TransformPoint(localPosition);
+        }
+
+        UpdateMoveArrowPositions();
+        Debug.Log("GKの移動範囲を通常の" + (scale * 100f) + "%に縮小しました。");
+    }
+
+    public void RestoreMoveArea()
+    {
+        if (moveAreaCollider == null || !hasOriginalMoveAreaSize)
+        {
+            Debug.LogWarning("GK移動範囲を復元できません。BoxColliderの設定を確認してください。");
+            return;
+        }
+
+        moveAreaCollider.size = originalMoveAreaSize;
+        UpdateMoveArrowPositions();
+        Debug.Log("GKの移動範囲を通常サイズに戻しました。");
     }
 
     // ------------------------------
