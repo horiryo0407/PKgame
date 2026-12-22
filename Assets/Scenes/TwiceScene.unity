@@ -7873,7 +7873,7 @@ MonoBehaviour:
   enableEditing: 1
   targetCamera: {fileID: 1169024032}
   pointClickDistance: 25
-  pointDepthOffset: 0.05
+  pointDepthOffset: 0.2
   pointSizePixels: 18
   rotationSensitivity: 0.7
   smoothSpeed: 15
