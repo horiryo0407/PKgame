@@ -13,7 +13,10 @@ public class GKPositionTimer : MonoBehaviour
     public TMP_Text[] timerTexts;
     public Image[] timerGauges;
 
-    [Header("GK操作")]
+    [Header("GK操作（IK版）")]
+    public GKDirectJointControl gkDirectJointControl;
+
+    [Header("移動範囲カード用（旧コンポーネント）")]
     public GKMouseBoneDrag gkMouseBoneDrag;
 
     [Header("GKポーズ保存")]
@@ -41,12 +44,37 @@ public class GKPositionTimer : MonoBehaviour
         HideTimer();
     }
 
+    private void Start()
+    {
+        // IK操作コンポーネントを自動取得
+        if (gkDirectJointControl == null)
+        {
+            gkDirectJointControl =
+                FindAnyObjectByType<GKDirectJointControl>();
+        }
+
+        // 最初はGKの編集を無効にする
+        if (gkDirectJointControl != null)
+        {
+            gkDirectJointControl.SetEditing(false);
+        }
+        else
+        {
+            Debug.LogError(
+                "GKDirectJointControlが見つかりません！"
+            );
+        }
+    }
+
     private void HideTimer()
     {
-        foreach (var c in timerCanvases)
+        if (timerCanvases != null)
         {
-            if (c != null)
-                c.SetActive(false);
+            foreach (var c in timerCanvases)
+            {
+                if (c != null)
+                    c.SetActive(false);
+            }
         }
 
         HideWaitingMessage();
@@ -54,28 +82,37 @@ public class GKPositionTimer : MonoBehaviour
 
     private void ShowTimer()
     {
-        foreach (var c in timerCanvases)
+        if (timerCanvases != null)
         {
-            if (c != null)
-                c.SetActive(true);
+            foreach (var c in timerCanvases)
+            {
+                if (c != null)
+                    c.SetActive(true);
+            }
         }
     }
 
     public void ShowWaitingMessage()
     {
-        foreach (var w in waitingObjects)
+        if (waitingObjects != null)
         {
-            if (w != null)
-                w.SetActive(true);
+            foreach (var w in waitingObjects)
+            {
+                if (w != null)
+                    w.SetActive(true);
+            }
         }
     }
 
     public void HideWaitingMessage()
     {
-        foreach (var w in waitingObjects)
+        if (waitingObjects != null)
         {
-            if (w != null)
-                w.SetActive(false);
+            foreach (var w in waitingObjects)
+            {
+                if (w != null)
+                    w.SetActive(false);
+            }
         }
     }
 
@@ -102,7 +139,8 @@ public class GKPositionTimer : MonoBehaviour
         if (startCoroutine != null)
             StopCoroutine(startCoroutine);
 
-        startCoroutine = StartCoroutine(StartTimerSequence());
+        startCoroutine =
+            StartCoroutine(StartTimerSequence());
     }
 
     // カード表示 → カード効果 → ポーズリセット → タイマー開始
@@ -154,6 +192,7 @@ public class GKPositionTimer : MonoBehaviour
         if (waitTime > 0f)
         {
             Debug.Log("カード表示中：" + waitTime + "秒");
+
             yield return new WaitForSeconds(waitTime);
         }
 
@@ -166,11 +205,14 @@ public class GKPositionTimer : MonoBehaviour
 
         Debug.Log("カード表示終了！");
 
-        // KKの暗転カード
+        // KKのカード効果
         if (kkCardManager != null)
         {
+            // 暗転カード
             kkCardManager.ApplyBlackoutIfSelected(limitTime);
 
+            // 移動範囲縮小カード
+            // 現在の旧コンポーネントを使った処理を維持
             kkCardManager.ApplyMoveAreaReductionIfSelected(
                 gkMouseBoneDrag
             );
@@ -183,7 +225,9 @@ public class GKPositionTimer : MonoBehaviour
         }
         else
         {
-            Debug.LogError("DidaのPose Saveが未設定です！");
+            Debug.LogError(
+                "DidaのPose Saveが未設定です！"
+            );
         }
 
         // KKdidaを初期状態に戻す
@@ -193,7 +237,9 @@ public class GKPositionTimer : MonoBehaviour
         }
         else
         {
-            Debug.LogError("KKdidaのPose Saveが未設定です！");
+            Debug.LogError(
+                "KKdidaのPose Saveが未設定です！"
+            );
         }
 
         // GKSlowDiveの状態をリセット
@@ -203,6 +249,13 @@ public class GKPositionTimer : MonoBehaviour
         if (slowDive != null)
             slowDive.ResetDiveState();
 
+        // キッカー操作は禁止
+        BallShooter shooter =
+            FindAnyObjectByType<BallShooter>();
+
+        if (shooter != null)
+            shooter.SetShooterControl(false);
+
         // ここから15秒のカウントダウン開始
         remainingTime = limitTime;
         isFinished = false;
@@ -210,21 +263,17 @@ public class GKPositionTimer : MonoBehaviour
 
         UpdateTimerText();
 
-        if (gkMouseBoneDrag != null)
+        // IKによるGK編集を有効化
+        if (gkDirectJointControl != null)
         {
-            gkMouseBoneDrag.SetEditing(true);
+            gkDirectJointControl.SetEditing(true);
         }
         else
         {
-            Debug.LogError("DidaのGKMouseBoneDragが未設定です！");
+            Debug.LogError(
+                "GKDirectJointControlが未設定です！"
+            );
         }
-
-        // キッカー操作は禁止
-        BallShooter shooter =
-            FindAnyObjectByType<BallShooter>();
-
-        if (shooter != null)
-            shooter.SetShooterControl(false);
 
         Debug.Log("GKのポーズ設定タイマー開始！");
 
@@ -251,6 +300,7 @@ public class GKPositionTimer : MonoBehaviour
                 blackout.StopBlackout();
 
             // GK移動範囲を通常サイズに戻す
+            // 旧コンポーネントが設定されている場合のみ実行
             if (gkMouseBoneDrag != null)
                 gkMouseBoneDrag.RestoreMoveArea();
 
@@ -266,13 +316,34 @@ public class GKPositionTimer : MonoBehaviour
             }
             else
             {
-                Debug.LogError("DidaのPose Saveが未設定です！");
-                return;
+                Debug.LogError(
+                    "DidaのPose Saveが未設定です！"
+                );
             }
 
-            // GK操作を終了
-            if (gkMouseBoneDrag != null)
-                gkMouseBoneDrag.SetEditing(false);
+            // IK操作を終了
+            // 黄色い点・線・移動ハンドルを非表示にする
+            if (gkDirectJointControl != null)
+            {
+                gkDirectJointControl.SetEditing(false);
+            }
+
+            // エイム画面にカメラを切り替える
+            ShooterCameraRig cameraRig =
+                FindAnyObjectByType<ShooterCameraRig>();
+
+            if (cameraRig != null)
+            {
+                cameraRig.StartAim();
+
+                Debug.Log("キッカーのエイム画面に切り替えました！");
+            }
+            else
+            {
+                Debug.LogError(
+                    "ShooterCameraRigが見つかりません！"
+                );
+            }
 
             // キッカー操作を開始
             BallShooter shooter =
@@ -282,11 +353,22 @@ public class GKPositionTimer : MonoBehaviour
             {
                 shooter.SetShooterControl(true);
 
+                // エイム消しカードが使用されていた場合
                 if (aimHidePending)
+                {
                     shooter.SetAimRingVisible(false);
+                }
+            }
+            else
+            {
+                Debug.LogError(
+                    "BallShooterが見つかりません！"
+                );
             }
 
-            Debug.Log("GKのポーズ保存完了！キッカー操作開始！");
+            Debug.Log(
+                "GKのポーズ保存完了！キッカー操作開始！"
+            );
         }
         else
         {
@@ -298,20 +380,28 @@ public class GKPositionTimer : MonoBehaviour
     {
         if (poseSave == null || kickerPoseSave == null)
         {
-            Debug.LogError("GKポーズ保存の参照がありません！");
+            Debug.LogError(
+                "GKポーズ保存の参照がありません！"
+            );
+
             return;
         }
 
         kickerPoseSave.CopyPoseFrom(poseSave);
 
-        Debug.Log("KKdidaにポーズを即時反映しました！");
+        Debug.Log(
+            "KKdidaにポーズを即時反映しました！"
+        );
     }
 
     public void ApplyKickerPoseSmooth(float duration)
     {
         if (poseSave == null || kickerPoseSave == null)
         {
-            Debug.LogError("GKポーズ保存の参照がありません！");
+            Debug.LogError(
+                "GKポーズ保存の参照がありません！"
+            );
+
             return;
         }
 
@@ -331,20 +421,26 @@ public class GKPositionTimer : MonoBehaviour
         string s =
             Mathf.CeilToInt(remainingTime).ToString();
 
-        foreach (var t in timerTexts)
+        if (timerTexts != null)
         {
-            if (t != null)
-                t.text = s;
+            foreach (var t in timerTexts)
+            {
+                if (t != null)
+                    t.text = s;
+            }
         }
 
         float f = limitTime > 0f
             ? remainingTime / limitTime
             : 0f;
 
-        foreach (var g in timerGauges)
+        if (timerGauges != null)
         {
-            if (g != null)
-                g.fillAmount = f;
+            foreach (var g in timerGauges)
+            {
+                if (g != null)
+                    g.fillAmount = f;
+            }
         }
     }
 }

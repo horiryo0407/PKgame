@@ -3130,6 +3130,7 @@ MonoBehaviour:
   timerGauges:
   - {fileID: 24587255}
   - {fileID: 487232881}
+  gkDirectJointControl: {fileID: 984586782}
   gkMouseBoneDrag: {fileID: 130682462}
   poseSave: {fileID: 130682461}
   kickerPoseSave: {fileID: 5885942}
@@ -9806,7 +9807,7 @@ Camera:
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
-    m_Bits: 119
+    m_Bits: 2167
   m_RenderingPath: -1
   m_TargetTexture: {fileID: 0}
   m_TargetDisplay: 1

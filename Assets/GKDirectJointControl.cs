@@ -25,23 +25,18 @@ public partial class GKDirectJointControl : MonoBehaviour
     public float bendSideLimit = 30f;
     public float thighSideLimit = 45f;
 
-    [Header("腕のIK可動域（人間の目安）")]
-    [Tooltip("肩を万歳方向へ動かせる最大角度")]
+    [Header("腕のIK可動域")]
     public float armShoulderLimit = 90f;
 
-    [Tooltip("初期姿勢から気を付け方向へ下げられる角度")]
     [Range(0f, 45f)]
     public float armShoulderDownLimit = 10f;
 
-    [Tooltip("肘のIK最大屈曲角度")]
     public float armElbowLimit = 140f;
 
     [Header("足のIK可動域")]
-    [Tooltip("太ももの回転制限")]
     [Range(1f, 180f)]
     public float legThighRotationLimit = 75f;
 
-    [Tooltip("膝の横方向の回転制限")]
     [Range(1f, 180f)]
     public float legKneeRotationLimit = 120f;
 
@@ -55,19 +50,10 @@ public partial class GKDirectJointControl : MonoBehaviour
     public float ikArmLengthMargin = 0.02f;
 
     [Header("GK全体の移動ハンドル")]
-    [Tooltip("GK全体を動かすTransform。空欄ならこのスクリプトが付いているオブジェクトを動かす")]
     public Transform movementRoot;
-
-    [Tooltip("移動ハンドルの円の半径（画面上のピクセル）")]
     public float moveHandleRadiusPixels = 38f;
-
-    [Tooltip("円をクリックしたと判定する幅（画面上のピクセル）")]
     public float moveHandleClickDistance = 18f;
-
-    [Tooltip("円の線の太さ")]
     public float moveHandleLineWidth = 0.012f;
-
-    [Tooltip("円の色")]
     public Color moveHandleColor = Color.cyan;
 
     [Header("移動円の位置調整")]
@@ -75,6 +61,40 @@ public partial class GKDirectJointControl : MonoBehaviour
     public float moveHandleForwardOffset = 0.2f;
 
     private const float LegReturnSnapDistance = 0.05f;
+
+    // --------------------------------
+    // GK操作ポイント専用レイヤー
+    // --------------------------------
+
+    private int operationLayer = -1;
+
+    private void SetOperationLayer(GameObject obj)
+    {
+        if (obj == null)
+            return;
+
+        if (operationLayer == -1)
+        {
+            operationLayer =
+                LayerMask.NameToLayer("GKOperation");
+
+            if (operationLayer == -1)
+            {
+                Debug.LogError(
+                    "GKOperationレイヤーがありません。UnityのLayersに追加してください。"
+                );
+
+                return;
+            }
+        }
+
+        obj.layer = operationLayer;
+
+        foreach (Transform child in obj.transform)
+        {
+            SetOperationLayer(child.gameObject);
+        }
+    }
 
     private class JointPoint
     {
@@ -125,7 +145,6 @@ public partial class GKDirectJointControl : MonoBehaviour
         public Vector3 legDragStartPosition;
         public Vector3 legMoveAxis;
 
-        // 膝ポイント操作用
         public bool draggingKneePoint;
         public Vector3 kneePoleStartPosition;
         public Vector3 kneePolePosition;
@@ -148,8 +167,6 @@ public partial class GKDirectJointControl : MonoBehaviour
     private IKArm rightLeg;
 
     private IKArm selectedArm;
-
-    // 膝ポイントを直接操作しているときのIK
     private IKArm selectedKneeLeg;
 
     private Vector3 selectedWorldAxis;
@@ -318,6 +335,8 @@ public partial class GKDirectJointControl : MonoBehaviour
             "GK_Move_Handle_Circle"
         );
 
+        SetOperationLayer(moveHandleObject);
+
         moveHandleLine =
             moveHandleObject.AddComponent<LineRenderer>();
 
@@ -350,7 +369,8 @@ public partial class GKDirectJointControl : MonoBehaviour
         center += Vector3.up * moveHandleHeightOffset;
 
         if (targetCamera != null)
-            center -= targetCamera.transform.forward * moveHandleForwardOffset;
+            center -= targetCamera.transform.forward *
+                moveHandleForwardOffset;
 
         return center;
     }
@@ -536,6 +556,8 @@ public partial class GKDirectJointControl : MonoBehaviour
 
         point.name = "YellowPoint_" + bone.name;
 
+        SetOperationLayer(point);
+
         Collider col = point.GetComponent<Collider>();
 
         if (col != null)
@@ -547,6 +569,8 @@ public partial class GKDirectJointControl : MonoBehaviour
         GameObject lineObject = new GameObject(
             "YellowPointLine_" + bone.name
         );
+
+        SetOperationLayer(lineObject);
 
         joint.line = lineObject.AddComponent<LineRenderer>();
 
@@ -691,6 +715,8 @@ public partial class GKDirectJointControl : MonoBehaviour
 
         point.name = "IKPoint_" + label;
 
+        SetOperationLayer(point);
+
         Collider col = point.GetComponent<Collider>();
 
         if (col != null)
@@ -702,6 +728,8 @@ public partial class GKDirectJointControl : MonoBehaviour
         GameObject lineObject = new GameObject(
             "IKLine_" + label
         );
+
+        SetOperationLayer(lineObject);
 
         arm.line = lineObject.AddComponent<LineRenderer>();
 
@@ -921,7 +949,6 @@ public partial class GKDirectJointControl : MonoBehaviour
 
     // --------------------------------
     // 膝ポイントの直接操作
-    // 足先を固定して太もも側を追従させる
     // --------------------------------
 
     private void BeginKneePoleDrag(
@@ -941,14 +968,12 @@ public partial class GKDirectJointControl : MonoBehaviour
 
         CaptureIKStartPose(leg);
 
-        // 足先の位置を固定する
         leg.legDragStartPosition =
             leg.hand.position;
 
         leg.targetPosition =
             leg.hand.position;
 
-        // 膝の現在位置を操作開始位置として保存
         leg.kneePoleStartPosition =
             leg.elbow.position;
 
@@ -957,7 +982,6 @@ public partial class GKDirectJointControl : MonoBehaviour
 
         InitializeLegMoveAxis(leg);
 
-        // 膝の位置を基準にマウス操作平面を作る
         leg.dragPlane = new Plane(
             targetCamera.transform.forward,
             leg.elbow.position
@@ -1000,7 +1024,6 @@ public partial class GKDirectJointControl : MonoBehaviour
         Vector3 delta =
             requestedPosition - leg.kneePoleStartPosition;
 
-        // 膝の操作は左右方向だけに限定
         float horizontalDistance =
             Vector3.Dot(delta, leg.legMoveAxis);
 
@@ -1184,7 +1207,6 @@ public partial class GKDirectJointControl : MonoBehaviour
         if (selectedJoint == null)
             return;
 
-        // 膝（shin）の黄色いポイントならIKの膝操作に切り替える
         if (selectedJoint.bone.name == "lShin")
         {
             BeginKneePoleDrag(leftLeg, mousePosition);
@@ -1333,7 +1355,6 @@ public partial class GKDirectJointControl : MonoBehaviour
 
         if (selectedKneeLeg != null)
         {
-            // 膝ポイント操作で確定したIK回転を保存
             selectedKneeLeg.draggingKneePoint = false;
 
             SaveIKRotations(selectedKneeLeg);
@@ -1419,6 +1440,60 @@ public partial class GKDirectJointControl : MonoBehaviour
 
         if (arm.line != null)
             arm.line.enabled = enabled;
+    }
+
+    // --------------------------------
+    // 操作側のポーズ情報をリセット
+    // --------------------------------
+
+    public void ResetControllerPose()
+    {
+        EndDrag();
+
+        dragging = false;
+        movingBody = false;
+
+        selectedJoint = null;
+        selectedArm = null;
+        selectedKneeLeg = null;
+
+        foreach (JointPoint joint in joints)
+        {
+            if (joint.bone == null)
+                continue;
+
+            joint.startRotation = joint.bone.rotation;
+            joint.targetRotation = joint.bone.rotation;
+
+            joint.currentAngle = 0f;
+            joint.targetAngle = 0f;
+        }
+
+        ResetIKArmPose(leftArm);
+        ResetIKArmPose(rightArm);
+        ResetIKArmPose(leftLeg);
+        ResetIKArmPose(rightLeg);
+
+        Debug.Log("GK操作側の保存ポーズをリセットしました！");
+    }
+
+    private void ResetIKArmPose(IKArm arm)
+    {
+        if (arm == null || !arm.ready)
+            return;
+
+        arm.targetPosition = arm.hand.position;
+
+        arm.startShoulderPosition = arm.shoulder.position;
+        arm.startElbowPosition = arm.elbow.position;
+
+        arm.startShoulderRotation = arm.shoulder.rotation;
+        arm.startElbowRotation = arm.elbow.rotation;
+
+        arm.targetShoulderRotation = arm.shoulder.rotation;
+        arm.targetElbowRotation = arm.elbow.rotation;
+
+        arm.draggingKneePoint = false;
     }
 
     // --------------------------------
